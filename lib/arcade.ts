@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import type { Transaction } from "mssql";
 import { query, queryOne, withTx, AppError } from "./db";
 import { isoWeekId, moveCoins, coinsEarnedToday, DAILY_GAME_COIN_CAP, flag } from "./platform";
 import type { EquippedLoadout, ScoreSubmissionResponse } from "./types/arcade";
@@ -82,7 +83,20 @@ export async function rejectRun(runId: string, reason: string) {
  * idempotent per run) and XP. Used by both the solo replay verifier and the
  * realtime multiplayer server. The browser never supplies `score`.
  */
-export async function settleScore(p: { runId: string; userId: string; game: GameMeta; score: number; metadata?: Record<string, unknown>; coinsOverride?: number }): Promise<ScoreSubmissionResponse> {
+export async function settleScore(p: {
+  runId: string;
+  userId: string;
+  game: GameMeta;
+  score: number;
+  metadata?: Record<string, unknown>;
+  coinsOverride?: number;
+  /**
+   * Extra per-player reward limits (e.g. multiplayer daily match caps). Runs inside
+   * the transaction after the wallet row is locked, so concurrent settles for the
+   * same player see each other's committed rows. Return a reason to pay 0 coins.
+   */
+  rewardGate?: (tx: Transaction) => Promise<string | null>;
+}): Promise<ScoreSubmissionResponse & { blockedReason?: string }> {
   const week = isoWeekId();
   const frozen = (await flag("ECONOMY_FREEZE")) || (await flag("MAINTENANCE_MODE"));
 
@@ -95,6 +109,16 @@ export async function settleScore(p: { runId: string; userId: string; game: Game
       tx,
     );
     if (!claimed) throw new AppError("This run was already submitted.", 409);
+
+    // Lock the player's wallet before any cap is read. Every coin-paying settle for
+    // this player (any game, solo or multiplayer) queues here, so the daily-cap and
+    // rewardGate reads below see earlier settles' committed coins instead of racing
+    // them. Taken first so all settles acquire locks in the same order.
+    const wallet = await queryOne<{ coin_balance: number }>(
+      `SELECT coin_balance FROM dbo.wallets WITH (UPDLOCK, ROWLOCK) WHERE player_id = @userId`,
+      { userId: p.userId },
+      tx,
+    );
 
     const prevBest = await queryOne<{ best: number | null }>(
       `SELECT MAX(score) AS best FROM dbo.leaderboards WITH (UPDLOCK) WHERE game_id = @gameId AND user_id = @userId AND week_identifier = @week`,
@@ -110,8 +134,10 @@ export async function settleScore(p: { runId: string; userId: string; game: Game
     let coins = 0;
     let capped = false;
     let balance: number;
+    let blockedReason: string | undefined;
     const wanted = p.coinsOverride ?? p.game.coinsForScore(p.score);
-    if (!frozen && wanted > 0) {
+    if (!frozen && wanted > 0 && p.rewardGate) blockedReason = (await p.rewardGate(tx)) ?? undefined;
+    if (!frozen && wanted > 0 && !blockedReason) {
       const today = await coinsEarnedToday(tx, p.userId);
       coins = Math.max(0, Math.min(wanted, DAILY_GAME_COIN_CAP - today));
       capped = coins < wanted;
@@ -120,10 +146,10 @@ export async function settleScore(p: { runId: string; userId: string; game: Game
       balance = await moveCoins(tx, { playerId: p.userId, delta: coins, type: "GAME_REWARD", referenceId: p.game.id, idempotencyKey: `run:${p.runId}` });
       await query(`UPDATE dbo.game_runs SET coins_awarded = @coins WHERE id = @runId`, { coins, runId: p.runId }, tx);
     } else {
-      balance = (await queryOne<{ coin_balance: number }>(`SELECT coin_balance FROM dbo.wallets WHERE player_id = @userId`, { userId: p.userId }, tx))?.coin_balance ?? 0;
+      balance = wallet?.coin_balance ?? 0;
     }
     await query(`UPDATE dbo.user_profiles SET xp_total = xp_total + 5, updated_at = GETUTCDATE() WHERE id = @userId`, { userId: p.userId }, tx);
-    return { coins, capped, balance, isNewPersonalBest: prevBest?.best == null || p.score > prevBest.best };
+    return { coins, capped, balance, blockedReason, isNewPersonalBest: prevBest?.best == null || p.score > prevBest.best };
   });
 
   const rank = await weeklyRank(p.game.id, p.userId, week);
@@ -135,6 +161,7 @@ export async function settleScore(p: { runId: string; userId: string; game: Game
     newCoinBalance: result.balance,
     capped: result.capped,
     savedToLeaderboard: true,
+    ...(result.blockedReason ? { blockedReason: result.blockedReason } : {}),
   };
 }
 

@@ -11,6 +11,7 @@
  */
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
+import type { Transaction } from "mssql";
 import { verifyTicket, type TicketClaims } from "../lib/realtime/ticket";
 import { getGame, type GameMeta } from "../lib/games/registry";
 import { startRun, settleScore, gearMods, weeklyRank } from "../lib/arcade";
@@ -173,12 +174,18 @@ function tickRoom(room: Room) {
   if (g.over()) void finishMatch(room);
 }
 
-async function rewardBlock(room: Room, userId: string, seconds: number, meta?: Record<string, unknown>): Promise<string | null> {
-  if (seconds < (room.instance?.minRewardSeconds ?? 60)) return "Match was too short to pay coins.";
+/**
+ * Multiplayer-only coin limits. Called by settleScore as its rewardGate, inside the
+ * settle transaction after the player's wallet row is locked, so two matches that
+ * finish at the same moment for one player are counted one after the other.
+ */
+async function rewardBlock(tx: Transaction, room: Room, userId: string, seconds: number, minSeconds: number, meta?: Record<string, unknown>): Promise<string | null> {
+  if (seconds < minSeconds) return "Match was too short to pay coins.";
   const today = await queryOne<{ n: number }>(
     `SELECT COUNT(*) AS n FROM dbo.game_runs WHERE user_id = @u AND game_id = @g AND room_code IS NOT NULL AND status = 'SCORED'
         AND coins_awarded > 0 AND finished_at >= CAST(GETUTCDATE() AS DATE)`,
     { u: userId, g: room.game.id },
+    tx,
   );
   if ((today?.n ?? 0) >= MP_REWARDED_PER_DAY) return "Daily coin limit for this game reached. Scores still count.";
   const opponent = typeof meta?.opponent === "string" ? meta.opponent : null;
@@ -188,6 +195,7 @@ async function rewardBlock(room: Room, userId: string, seconds: number, meta?: R
         WHERE l.user_id = @u AND l.game_id = @g AND JSON_VALUE(l.metadata_json, '$.opponent') = @o
           AND r.coins_awarded > 0 AND l.submitted_at >= CAST(GETUTCDATE() AS DATE)`,
       { u: userId, g: room.game.id, o: opponent },
+      tx,
     );
     if ((pair?.n ?? 0) >= SAME_OPPONENT_PER_DAY) return `Coins vs the same opponent are limited to ${SAME_OPPONENT_PER_DAY} games a day.`;
   }
@@ -201,6 +209,7 @@ async function finishMatch(room: Room) {
   const g = room.instance;
   room.phase = "RESULTS";
   const seconds = (Date.now() - room.startedAt) / 1000;
+  const minSeconds = g.minRewardSeconds ?? 60;
   const rows: ResultRow[] = [];
   for (const r of g.results()) {
     const runId = room.runs.get(r.playerId);
@@ -208,9 +217,15 @@ async function finishMatch(room: Room) {
     const row: ResultRow = { userId: r.playerId, username: member?.username ?? "player", score: r.score, line: r.line, won: !!r.won, coins: 0, rank: null, newBest: false };
     if (runId) {
       try {
-        const block = await rewardBlock(room, r.playerId, seconds, r.meta);
-        const res = await settleScore({ runId, userId: r.playerId, game: room.game, score: Math.max(0, Math.round(r.score)), metadata: { ...r.meta, room: room.code, seconds: Math.round(seconds) }, coinsOverride: block ? 0 : undefined });
-        Object.assign(row, { coins: res.coinsAwarded, rank: res.rankPosition, newBest: res.isNewPersonalBest, note: block ?? (res.capped ? "Daily coin cap reached." : undefined) });
+        const res = await settleScore({
+          runId,
+          userId: r.playerId,
+          game: room.game,
+          score: Math.max(0, Math.round(r.score)),
+          metadata: { ...r.meta, room: room.code, seconds: Math.round(seconds) },
+          rewardGate: (tx) => rewardBlock(tx, room, r.playerId, seconds, minSeconds, r.meta),
+        });
+        Object.assign(row, { coins: res.coinsAwarded, rank: res.rankPosition, newBest: res.isNewPersonalBest, note: res.blockedReason ?? (res.capped ? "Daily coin cap reached." : undefined) });
       } catch (e) {
         console.error("[settle]", room.code, e);
         row.note = "Couldn't save this result.";
