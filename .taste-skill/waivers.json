@@ -1,0 +1,12 @@
+[
+ {
+  "check": "scroll-reveal",
+  "target": "Inputs 60 Hz Replay",
+  "reason": "the kit's diagram mounts when it nears the screen and its done captions ease to ink once; nothing in the page script reveals it on scroll"
+ },
+ {
+  "check": "cut-text",
+  "target": "Code",
+  "reason": "under 480px the kit diagram turns lanes into icon tiles and sets each name under its tile on purpose; the names are whole and readable, only outside the 36px tile box"
+ }
+]

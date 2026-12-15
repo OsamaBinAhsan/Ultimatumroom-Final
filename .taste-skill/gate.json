@@ -1,0 +1,342 @@
+{
+ "start": "2026-12-15T11:46:17.613Z",
+ "round": 0,
+ "idle": 0,
+ "errors": 0,
+ "status": "pass",
+ "history": [
+  {
+   "at": "2026-12-15T11:48:43.913Z",
+   "mode": "manual",
+   "status": "pass",
+   "fails": 0,
+   "round": 0,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-12-15T11:49:28.188Z",
+   "mode": "hook",
+   "host": "claude",
+   "decision": "allow",
+   "reason": "no build is active here",
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-12-15T12:22:09.814Z",
+   "mode": "hook",
+   "host": "claude",
+   "decision": "allow",
+   "reason": "no build is active here",
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": null,
+  "url": "http://localhost:3000/",
+  "root": null,
+  "kind": "gaming",
+  "category": "browser arcade with a weekly coin tournament",
+  "primary": "Play a game",
+  "rounds": 3,
+  "start": "2026-12-15T11:46:17.613Z",
+  "by": "gate.mjs --start"
+ },
+ "manual": true,
+ "fp": "4a18589f219b9c40",
+ "page": "http://localhost:3000/",
+ "found": {
+  "fails": [
+   {
+    "check": "scroll-reveal",
+    "where": "div.wrap > div.grid.grid--top > div.panel.span-7 > div.dg \"Inputs 60 Hz Replay Speed Ceiling Once S\"",
+    "msg": "starts \"color\" (0.9 s) the moment it is scrolled into view (an IntersectionObserver) on div.dg-node.dg-node--pill:nth-of-type(1)",
+    "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "scroll-reveal"
+    ],
+    "wheres": [
+     "div.wrap > div.grid.grid--top > div.panel.span-7 > div.dg \"Inputs 60 Hz Replay Speed Ceiling Once S\""
+    ]
+   },
+   {
+    "check": "cut-text",
+    "where": "div.dg-nodes > div.dg-node.dg-node--tile:nth-of-type(1) > span.dg-cap > span.dg-cap__l \"Code\"",
+    "msg": "runs past the edge of its box div.panel.span-7 > div.dg > div.dg-nodes > div.dg-node.dg-node--tile:nth-of-type(1) (and 9 more like it: \"Lobby\", \"Ready\", \"Rejoin\", \"Start\", ...)",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     390
+    ],
+    "from": "consistency",
+    "ids": [
+     "cut-text"
+    ],
+    "wheres": [
+     "div.dg-nodes > div.dg-node.dg-node--tile:nth-of-type(1) > span.dg-cap > span.dg-cap__l \"Code\""
+    ]
+   }
+  ],
+  "warns": [
+   {
+    "check": "copy-buttons",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Play a game\"",
+    "msg": "\"Play a game\" does not start with a verb (book, buy, try, start, get, see...)",
+    "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-buttons",
+    "where": "div.hero-text > div.hero__text > div.btn-row > a.btn.btn--secondary \"See this week’s Top 10\"",
+    "msg": "\"See this week’s Top 10\" is 6 words (1 to 5)",
+    "fix": "label buttons with a verb and what the visitor gets (\"Book a room\", \"Start free trial\")",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "main#top > section.hero.hero--photo / section#solo",
+    "msg": "115px between these sections, -54% against the median 250px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#fair / section#faq",
+    "msg": "364px between these sections, +26% against the median 289px of gaps at a change of ground",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "section-gaps",
+    "where": "section#faq / footer#contact",
+    "msg": "327px between these sections, +31% against the median 250px",
+    "fix": "use one gap between sections (all within 25% of each other)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-4:nth-of-type(1) \"Neon Asteroid BlitzA vector shooter with\"",
+    "msg": "\"Neon Asteroid BlitzA vector shooter with\" goes to /arcade/neon-asteroid-blitz, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-4:nth-of-type(2) \"Cyber Slicer 2099A four-lane rhythm game\"",
+    "msg": "\"Cyber Slicer 2099A four-lane rhythm game\" goes to /arcade/cyber-slicer-2099, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.nav__item:nth-of-type(1) > div.nav__menu > div.wrap.grid > a.menu-card.span-4:nth-of-type(3) \"Dungeon Loot DashAn endless runner that \"",
+    "msg": "\"Dungeon Loot DashAn endless runner that \" goes to /arcade/dungeon-loot-dash, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(4) > a.nav__link \"Shop\"",
+    "msg": "\"Shop\" goes to /shop, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.hero-text > div.hero__text > div.btn-row > a.btn.btn--secondary \"See this week’s Top 10\"",
+    "msg": "\"See this week’s Top 10\" goes to /leaderboards, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.span-2.footer__col:nth-of-type(3) > ul > li:nth-of-type(1) > a \"Reviews\"",
+    "msg": "\"Reviews\" goes to /reviews, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.span-2.footer__col:nth-of-type(3) > ul > li:nth-of-type(2) > a \"Style Lab\"",
+    "msg": "\"Style Lab\" goes to /fashion, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "links",
+    "where": "div.span-2.footer__col:nth-of-type(3) > ul > li:nth-of-type(3) > a \"Recipes\"",
+    "msg": "\"Recipes\" goes to /recipes, which does not exist here",
+    "fix": "point every link at a real section, page or file",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "h2#solo-h \"Three solo games with weekly boards. Eac\"",
+    "msg": "a section heading of 17 words on 4 lines at 48px: a paragraph set in display type",
+    "fix": "cut the heading to one short line (2 to 12 words) and move the rest into the text under it",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "section#faq \"Questions about coins and prizes\"",
+    "msg": "1 section over 90 words a screen outside the UI mocks (\"Questions about coins an\" 92); 65 words a screen across the page (391 words in 6 screens): a tech page says it in about 80 or fewer",
+    "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-current",
+    "where": "header.nav",
+    "msg": "the nav stays on screen with 4 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+    "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "action-repeat",
+    "where": "header.nav > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"play a game\"",
+    "msg": "\"play a game\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+    "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "container-edges",
+    "where": "h2#weekly-h \"Weekly coinprizes\"",
+    "msg": "a box over half the container wide runs 80-1078px, not on the container's lines at 80-1360px (it is in a scroll scene: told as a WARN) (SR-6)",
+    "fix": "run the picture or box from the container's left line to its right line, or put it in a row or a split",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cta",
+    "where": "section#rooms \"Four multiplayer rooms. Friends join fro\"",
+    "msg": "a section over 1.5 screens long with no link or button in it",
+    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cta",
+    "where": "section#fair \"Every arcade score is checked on our ser\"",
+    "msg": "a section over 1.5 screens long with no link or button in it",
+    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "photo-set",
+    "where": "div.grid.grid--top > div.span-5.stack-6 > div.frame.frame--photo > img.frame__img \"slicer-sun-480.jpg\"",
+    "msg": "4 photographs in more than one look: saturation from 0.37 to 0.75; the odd one out is slicer-sun-480.jpg",
+    "fix": "grade the photographs to one look (light, colour, warmth), or replace the odd one out",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   }
+  ],
+  "crashed": [],
+  "seconds": {
+   "consistency": 138,
+   "layout": 7
+  }
+ },
+ "open": [],
+ "waived": [
+  {
+   "check": "scroll-reveal",
+   "where": "div.wrap > div.grid.grid--top > div.panel.span-7 > div.dg \"Inputs 60 Hz Replay Speed Ceiling Once S\"",
+   "msg": "starts \"color\" (0.9 s) the moment it is scrolled into view (an IntersectionObserver) on div.dg-node.dg-node--pill:nth-of-type(1)",
+   "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "scroll-reveal"
+   ],
+   "wheres": [
+    "div.wrap > div.grid.grid--top > div.panel.span-7 > div.dg \"Inputs 60 Hz Replay Speed Ceiling Once S\""
+   ],
+   "reason": "the kit's diagram mounts when it nears the screen and its done captions ease to ink once; nothing in the page script reveals it on scroll"
+  },
+  {
+   "check": "cut-text",
+   "where": "div.dg-nodes > div.dg-node.dg-node--tile:nth-of-type(1) > span.dg-cap > span.dg-cap__l \"Code\"",
+   "msg": "runs past the edge of its box div.panel.span-7 > div.dg > div.dg-nodes > div.dg-node.dg-node--tile:nth-of-type(1) (and 9 more like it: \"Lobby\", \"Ready\", \"Rejoin\", \"Start\", ...)",
+   "fix": "give the text room: no overflow clipping a line, no line past its box",
+   "widths": [
+    390
+   ],
+   "from": "consistency",
+   "ids": [
+    "cut-text"
+   ],
+   "wheres": [
+    "div.dg-nodes > div.dg-node.dg-node--tile:nth-of-type(1) > span.dg-cap > span.dg-cap__l \"Code\""
+   ],
+   "reason": "under 480px the kit diagram turns lanes into icon tiles and sets each name under its tile on purpose; the names are whole and readable, only outside the 36px tile box"
+  }
+ ],
+ "warnCount": 21,
+ "at": "2026-12-15T11:48:43.916Z"
+}

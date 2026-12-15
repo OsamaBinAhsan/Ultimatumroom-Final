@@ -1,0 +1,11 @@
+{
+ "page": null,
+ "url": "http://localhost:3000/",
+ "root": null,
+ "kind": "gaming",
+ "category": "browser arcade with a weekly coin tournament",
+ "primary": "Play a game",
+ "rounds": 3,
+ "start": "2026-12-15T11:46:17.613Z",
+ "by": "gate.mjs --start"
+}

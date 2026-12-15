@@ -1,0 +1,37 @@
+{
+  "name": "ultimatumroom",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "db:setup": "tsx scripts/db-setup.ts",
+    "realtime": "tsx --env-file-if-exists=.env.local server/realtime.ts",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "jose": "^6.3.1",
+    "marked": "^18.4.1",
+    "mssql": "^12.8.4",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sanitize-html": "^2.18.2",
+    "server-only": "^0.0.1",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/mssql": "^12.3.2",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/sanitize-html": "^2.16.2",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}
