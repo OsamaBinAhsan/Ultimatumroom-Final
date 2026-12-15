@@ -15,7 +15,7 @@ export default function NavLinks({ items }: { items: { href: string; label: stri
           </Link>
         ))}
       </nav>
-      <button className="btn btn-sm menu-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={{ color: "#e9edf5" }}>
+      <button className="btn btn-sm menu-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)} aria-label={open ? "Close menu" : "Open menu"}>
         {open ? "Close" : "Menu"}
       </button>
     </>

@@ -1,5 +1,18 @@
-/** Lightweight vector key art for each game (no image downloads). */
+/** Real in-game captures where we have them (public/assets/img), else lightweight vector key art. */
+const CAPTURE: Record<string, string> = {
+  "neon-asteroid-blitz": "asteroids",
+  "cyber-slicer-2099": "slicer-lanes",
+  "dungeon-loot-dash": "dungeon",
+};
+
 export default function GamePoster({ slug, accent, className = "" }: { slug: string; accent: string; className?: string }) {
+  const cap = CAPTURE[slug];
+  if (cap) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img className={`poster poster--photo ${className}`} src={`/assets/img/${cap}-640.jpg`} srcSet={`/assets/img/${cap}-640.jpg 640w, /assets/img/${cap}-1280.jpg 1280w`} sizes="(max-width: 640px) 100vw, 360px" alt="" width={640} height={360} loading="lazy" />
+    );
+  }
   return (
     <svg className={`poster ${className}`} viewBox="0 0 320 180" role="img" aria-hidden preserveAspectRatio="xMidYMid slice">
       <defs>

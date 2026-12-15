@@ -11,7 +11,7 @@ export default async function SiteHeader() {
     <header className="site-header">
       <div className="wrap bar">
         <Link href="/" className="brand" aria-label="UltimatumRoom home">
-          <span className="brand-mark" aria-hidden>UR</span>
+          <span className="brand-mark" aria-hidden />
           <span>UltimatumRoom</span>
         </Link>
         <NavLinks items={NAV.map((i) => ({ ...i }))} />

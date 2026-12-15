@@ -43,8 +43,8 @@ export default function WalletHud({ initial }: { initial: HudUser | null }) {
   if (!user) {
     return (
       <div className="hud-cluster">
-        <Link href="/account?mode=login">Sign in</Link>
-        <Link href="/account?mode=signup" style={{ color: "#00f0ff" }}>Join</Link>
+        <Link href="/account?mode=login" className="hud-signin">Sign in</Link>
+        <Link href="/arcade" className="hud-cta">Play a game</Link>
       </div>
     );
   }
@@ -57,7 +57,7 @@ export default function WalletHud({ initial }: { initial: HudUser | null }) {
       <Link href="/account" title={user.isGuest ? "Guest: save your progress" : "Account"}>
         {user.isGuest ? "Save progress" : user.username}
       </Link>
-      {(user.role === "SUPER_ADMIN" || user.role === "EDITOR") && <Link href="/admin" style={{ color: "#f59e0b" }}>Admin</Link>}
+      {(user.role === "SUPER_ADMIN" || user.role === "EDITOR") && <Link href="/admin" className="hud-admin">Admin</Link>}
     </div>
   );
 }

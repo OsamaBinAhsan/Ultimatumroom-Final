@@ -1,0 +1,6 @@
+# Keep the graph focused on the app's own code.
+# Vendored taste-skill library, its tool output and screenshots:
+/.claude/
+/.taste-skill/
+/shots/
+/public/assets/

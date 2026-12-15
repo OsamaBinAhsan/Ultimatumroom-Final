@@ -6,7 +6,7 @@ export default function SiteFooter() {
       <div className="wrap">
         <div className="cols">
           <div>
-            <div className="brand" style={{ marginBottom: 12 }}><span className="brand-mark">UR</span>UltimatumRoom</div>
+            <div className="brand" style={{ marginBottom: 16 }}><span className="brand-mark" aria-hidden />UltimatumRoom</div>
             <p style={{ maxWidth: 360, margin: 0 }}>Instant browser games with a weekly coin tournament, plus reviews, recipes, style and culture writing that gets to the point.</p>
             <p className="mono" style={{ marginTop: 16 }}>Boards close Sunday 23:59:59 UTC</p>
           </div>
@@ -33,8 +33,8 @@ export default function SiteFooter() {
             <Link href="/terms">Terms</Link>
           </div>
         </div>
-        <hr className="rule" style={{ margin: "32px 0 16px", borderColor: "rgba(255,255,255,0.08)" }} />
-        <div className="row between mono">
+        <hr className="rule" style={{ margin: "48px 0 20px" }} />
+        <div className="row between" style={{ fontSize: 14 }}>
           <span>© {new Date().getUTCFullYear()} UltimatumRoom</span>
           <span>Some links earn us a commission. See our <Link href="/terms#affiliates" style={{ display: "inline" }}>disclosure</Link>.</span>
         </div>
