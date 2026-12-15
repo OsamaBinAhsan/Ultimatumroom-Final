@@ -48,3 +48,6 @@ next-env.d.ts
 
 # local Claude settings
 .claude/settings.local.json
+
+# graphify generated graph and cache
+/graphify-out/
