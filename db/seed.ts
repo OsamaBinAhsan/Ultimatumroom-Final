@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { query, queryOne } from "../lib/db";
 import { GAMES } from "../lib/games/registry";
 import { SAMPLE_POSTS } from "./sample-posts";
@@ -31,40 +32,38 @@ export const SHOP_ITEMS: SeedItem[] = [
 export async function seedCore() {
   for (const g of GAMES) {
     await query(
-      `MERGE dbo.games AS t USING (SELECT @id AS id) AS s ON t.id = s.id
-       WHEN MATCHED THEN UPDATE SET slug = @slug, title = @title, tier = @tier, networking_model = @net, max_players = @max
-       WHEN NOT MATCHED THEN INSERT (id, slug, title, tier, networking_model, max_players) VALUES (@id, @slug, @title, @tier, @net, @max);`,
+      `INSERT INTO games (id, slug, title, tier, networking_model, max_players) VALUES (@id, @slug, @title, @tier, @net, @max)
+       ON DUPLICATE KEY UPDATE slug = @slug, title = @title, tier = @tier, networking_model = @net, max_players = @max`,
       { id: g.id, slug: g.slug, title: g.title, tier: g.tier, net: g.networkingModel, max: g.maxPlayers },
     );
   }
   for (const it of SHOP_ITEMS) {
-    const exists = await queryOne(`SELECT id FROM dbo.shop_items WHERE id = @id`, { id: it.id });
+    const exists = await queryOne(`SELECT id FROM shop_items WHERE id = @id`, { id: it.id });
     if (exists) continue; // never overwrite prices/stock an admin has edited
     await query(
-      `INSERT INTO dbo.shop_items (id, game_id, name, slug, category, slot_type, price_coins, stock_remaining, metadata_json, is_active)
+      `INSERT INTO shop_items (id, game_id, name, slug, category, slot_type, price_coins, stock_remaining, metadata_json, is_active)
        VALUES (@id, @game, @name, @slug, @category, @slot, @price, @stock, @meta, @active)`,
       { id: it.id, game: it.game, name: it.name, slug: it.id.replace(/_/g, "-"), category: it.category, slot: it.slot, price: it.price, stock: it.stock ?? -1, meta: JSON.stringify(it.meta), active: it.active !== false },
     );
   }
   for (const key of ["ECONOMY_FREEZE", "MAINTENANCE_MODE"]) {
-    await query(`IF NOT EXISTS (SELECT 1 FROM dbo.platform_settings WHERE setting_key = @key) INSERT INTO dbo.platform_settings (setting_key, setting_value) VALUES (@key, 'false')`, { key });
+    await query(`INSERT IGNORE INTO platform_settings (setting_key, setting_value) VALUES (@key, 'false')`, { key });
   }
   // Byline account for house content. It has no password, so nobody can sign in as it.
   await query(
-    `IF NOT EXISTS (SELECT 1 FROM dbo.user_profiles WHERE id = @id)
-     INSERT INTO dbo.user_profiles (id, username, email, role) VALUES (@id, 'UltimatumRoom Editorial', 'editorial@ultimatumroom.invalid', 'EDITOR')`,
+    `INSERT IGNORE INTO user_profiles (id, username, email, role) VALUES (@id, 'UltimatumRoom Editorial', 'editorial@ultimatumroom.invalid', 'EDITOR')`,
     { id: EDITORIAL_USER_ID },
   );
 }
 
 export async function seedSamples() {
   for (const p of SAMPLE_POSTS) {
-    const exists = await queryOne(`SELECT id FROM dbo.posts WHERE slug = @slug`, { slug: p.slug });
+    const exists = await queryOne(`SELECT id FROM posts WHERE slug = @slug`, { slug: p.slug });
     if (exists) continue;
     await query(
-      `INSERT INTO dbo.posts (vertical, slug, title, excerpt, bluf_summary_json, body_markdown, vertical_meta_json, cover_image_url, author_id, status, published_at)
-       VALUES (@vertical, @slug, @title, @excerpt, @bluf, @body, @meta, NULL, @author, 'PUBLISHED', DATEADD(HOUR, -@age, GETUTCDATE()))`,
-      { vertical: p.vertical, slug: p.slug, title: p.title, excerpt: p.excerpt, bluf: JSON.stringify(p.bluf), body: p.body, meta: JSON.stringify(p.meta), author: EDITORIAL_USER_ID, age: p.ageHours },
+      `INSERT INTO posts (id, vertical, slug, title, excerpt, bluf_summary_json, body_markdown, vertical_meta_json, cover_image_url, author_id, status, published_at)
+       VALUES (@id, @vertical, @slug, @title, @excerpt, @bluf, @body, @meta, NULL, @author, 'PUBLISHED', UTC_TIMESTAMP(3) - INTERVAL @age HOUR)`,
+      { id: randomUUID(), vertical: p.vertical, slug: p.slug, title: p.title, excerpt: p.excerpt, bluf: JSON.stringify(p.bluf), body: p.body, meta: JSON.stringify(p.meta), author: EDITORIAL_USER_ID, age: p.ageHours },
     );
   }
 }

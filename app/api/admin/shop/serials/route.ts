@@ -1,6 +1,7 @@
 import { route, jsonBody, str } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
-import { withTx, queryOne, AppError } from "@/lib/db";
+import { withTx, queryOne, execute, AppError } from "@/lib/db";
+import type { Params } from "@/lib/db";
 import { audit } from "@/lib/platform";
 
 /**
@@ -13,7 +14,7 @@ export const POST = route(async (req) => {
   const body = await jsonBody(req, 2_000_000);
   const itemId = str(body.itemId, "Item", { max: 64 });
   const csv = str(body.csv, "CSV", { max: 1_900_000 });
-  const item = await queryOne<{ category: string }>(`SELECT category FROM dbo.shop_items WHERE id = @itemId`, { itemId });
+  const item = await queryOne<{ category: string }>(`SELECT category FROM shop_items WHERE id = @itemId`, { itemId });
   if (!item) throw new AppError("Item not found.", 404);
   if (item.category !== "SPONSORED_PERK") throw new AppError("Serial pools are only for sponsored perk vouchers.");
 
@@ -34,19 +35,16 @@ export const POST = route(async (req) => {
     const list = [...codes];
     for (let i = 0; i < list.length; i += 500) {
       const chunk = list.slice(i, i + 500);
-      const json = JSON.stringify(chunk);
-      const res = await queryOne<{ n: number }>(
-        `INSERT INTO dbo.reward_serials_pool (item_id, serial_code)
-         SELECT @itemId, j.value FROM OPENJSON(@json) j
-          WHERE NOT EXISTS (SELECT 1 FROM dbo.reward_serials_pool p WHERE p.item_id = @itemId AND p.serial_code = j.value);
-         SELECT @@ROWCOUNT AS n;`,
-        { itemId, json }, tx,
-      );
-      n += res?.n ?? 0;
+      // one bound parameter per code; UQ_serial_per_item makes IGNORE skip codes already in the pool
+      const params: Params = { itemId };
+      chunk.forEach((code, k) => { params[`c${k}`] = code; });
+      const rows = chunk.map((_, k) => `(@itemId, @c${k})`).join(", ");
+      const res = await execute(`INSERT IGNORE INTO reward_serials_pool (item_id, serial_code) VALUES ${rows}`, params, tx);
+      n += res.affectedRows;
     }
     return n;
   });
-  const pool = await queryOne<{ available: number }>(`SELECT COUNT(*) AS available FROM dbo.reward_serials_pool WHERE item_id = @itemId AND is_redeemed = 0`, { itemId });
+  const pool = await queryOne<{ available: number }>(`SELECT COUNT(*) AS available FROM reward_serials_pool WHERE item_id = @itemId AND is_redeemed = 0`, { itemId });
   await audit(user.id, "SERIALS_UPLOAD", { itemId, inserted, duplicates: codes.size - inserted, invalid });
   return { ok: true, inserted, duplicates: codes.size - inserted, invalid, available: pool?.available ?? 0 };
 });

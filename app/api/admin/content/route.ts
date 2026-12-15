@@ -1,6 +1,7 @@
 import { route, jsonBody, str } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
-import { withTx, query, queryOne, AppError, isUniqueViolation } from "@/lib/db";
+import { randomUUID } from "node:crypto";
+import { withTx, query, queryOne, execute, AppError, isUniqueViolation } from "@/lib/db";
 import { VERTICALS, Vertical, slugify } from "@/lib/posts";
 import { validateMeta } from "@/lib/content-validate";
 import { audit } from "@/lib/platform";
@@ -33,18 +34,18 @@ function parseForm(body: Record<string, unknown>) {
 }
 
 async function saveTags(tx: Parameters<Parameters<typeof withTx>[0]>[0], postId: string, tags: string[], vertical: string) {
-  await query(`DELETE FROM dbo.post_tag_relations WHERE post_id = @postId`, { postId }, tx);
+  await query(`DELETE FROM post_tag_relations WHERE post_id = @postId`, { postId }, tx);
   for (const name of tags) {
     const tagSlug = slugify(name).slice(0, 100);
     if (!tagSlug) continue;
-    const tag = await queryOne<{ id: number }>(
-      `MERGE dbo.content_tags WITH (HOLDLOCK) AS t USING (SELECT @tagSlug AS tag_slug) AS s ON t.tag_slug = s.tag_slug
-       WHEN MATCHED THEN UPDATE SET display_name = t.display_name
-       WHEN NOT MATCHED THEN INSERT (tag_slug, display_name, category_scope) VALUES (@tagSlug, @name, @vertical)
-       OUTPUT INSERTED.id;`,
+    // create the tag if it is new (an existing tag keeps its name), then link it
+    await query(
+      `INSERT INTO content_tags (tag_slug, display_name, category_scope) VALUES (@tagSlug, @name, @vertical)
+       ON DUPLICATE KEY UPDATE tag_slug = tag_slug`,
       { tagSlug, name: name.slice(0, 100), vertical }, tx,
     );
-    if (tag) await query(`INSERT INTO dbo.post_tag_relations (post_id, tag_id) VALUES (@postId, @tagId)`, { postId, tagId: tag.id }, tx);
+    const tag = await queryOne<{ id: number }>(`SELECT id FROM content_tags WHERE tag_slug = @tagSlug`, { tagSlug }, tx);
+    if (tag) await query(`INSERT IGNORE INTO post_tag_relations (post_id, tag_id) VALUES (@postId, @tagId)`, { postId, tagId: tag.id }, tx);
   }
 }
 
@@ -57,15 +58,15 @@ export const POST = route(async (req) => {
   const f = parseForm(await jsonBody(req, 400_000));
   try {
     const id = await withTx(async (tx) => {
-      const row = await queryOne<{ id: string }>(
-        `INSERT INTO dbo.posts (vertical, slug, title, excerpt, bluf_summary_json, body_markdown, vertical_meta_json, cover_image_url, author_id, status, scheduled_for, published_at)
-         OUTPUT INSERTED.id
-         VALUES (@vertical, @slug, @title, @excerpt, @bluf, @body, @meta, @cover, @author, @status, @scheduledFor, CASE WHEN @status = 'PUBLISHED' THEN GETUTCDATE() ELSE NULL END)`,
-        { vertical: f.vertical, slug: f.slug, title: f.title, excerpt: f.excerpt, bluf: JSON.stringify(f.bluf), body: f.bodyMd, meta: JSON.stringify(f.meta), cover: f.cover, author: user.id, status: f.status, scheduledFor: f.scheduledFor },
+      const postId = randomUUID();
+      await query(
+        `INSERT INTO posts (id, vertical, slug, title, excerpt, bluf_summary_json, body_markdown, vertical_meta_json, cover_image_url, author_id, status, scheduled_for, published_at)
+         VALUES (@id, @vertical, @slug, @title, @excerpt, @bluf, @body, @meta, @cover, @author, @status, @scheduledFor, CASE WHEN @status = 'PUBLISHED' THEN UTC_TIMESTAMP(3) ELSE NULL END)`,
+        { id: postId, vertical: f.vertical, slug: f.slug, title: f.title, excerpt: f.excerpt, bluf: JSON.stringify(f.bluf), body: f.bodyMd, meta: JSON.stringify(f.meta), cover: f.cover, author: user.id, status: f.status, scheduledFor: f.scheduledFor },
         tx,
       );
-      await saveTags(tx, row!.id, f.tags, f.vertical);
-      return row!.id;
+      await saveTags(tx, postId, f.tags, f.vertical);
+      return postId;
     });
     revalidate(f.vertical, f.slug);
     return { ok: true, id, slug: f.slug };
@@ -82,16 +83,16 @@ export const PUT = route(async (req) => {
   const f = parseForm(body);
   try {
     await withTx(async (tx) => {
-      const updated = await queryOne(
-        `UPDATE dbo.posts SET vertical = @vertical, slug = @slug, title = @title, excerpt = @excerpt, bluf_summary_json = @bluf, body_markdown = @body,
+      const updated = await execute(
+        `UPDATE posts SET vertical = @vertical, slug = @slug, title = @title, excerpt = @excerpt, bluf_summary_json = @bluf, body_markdown = @body,
                 vertical_meta_json = @meta, cover_image_url = @cover, status = @status, scheduled_for = @scheduledFor,
-                published_at = CASE WHEN @status = 'PUBLISHED' THEN COALESCE(published_at, GETUTCDATE()) WHEN @status = 'SCHEDULED' THEN NULL ELSE published_at END,
-                updated_at = GETUTCDATE()
-          OUTPUT INSERTED.id WHERE id = @id`,
+                published_at = CASE WHEN @status = 'PUBLISHED' THEN COALESCE(published_at, UTC_TIMESTAMP(3)) WHEN @status = 'SCHEDULED' THEN NULL ELSE published_at END,
+                updated_at = UTC_TIMESTAMP(3)
+          WHERE id = @id`,
         { id, vertical: f.vertical, slug: f.slug, title: f.title, excerpt: f.excerpt, bluf: JSON.stringify(f.bluf), body: f.bodyMd, meta: JSON.stringify(f.meta), cover: f.cover, status: f.status, scheduledFor: f.scheduledFor },
         tx,
       );
-      if (!updated) throw new AppError("Post not found.", 404);
+      if (updated.affectedRows === 0) throw new AppError("Post not found.", 404);
       await saveTags(tx, id, f.tags, f.vertical);
     });
     revalidate(f.vertical, f.slug);
@@ -105,7 +106,11 @@ export const PUT = route(async (req) => {
 export const DELETE = route(async (req) => {
   const user = await requireRole("SUPER_ADMIN");
   const id = str(new URL(req.url).searchParams.get("id"), "id", { max: 64 });
-  const row = await queryOne<{ title: string }>(`DELETE FROM dbo.posts OUTPUT DELETED.title WHERE id = @id`, { id });
+  const row = await withTx(async (tx) => {
+    const found = await queryOne<{ title: string }>(`SELECT title FROM posts WHERE id = @id FOR UPDATE`, { id }, tx);
+    if (found) await query(`DELETE FROM posts WHERE id = @id`, { id }, tx);
+    return found;
+  });
   if (!row) throw new AppError("Post not found.", 404);
   await audit(user.id, "POST_DELETE", { id, title: row.title });
   return { ok: true };

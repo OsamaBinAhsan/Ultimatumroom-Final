@@ -37,14 +37,14 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
 
   const [tx, inv, runs] = await Promise.all([
     query<{ transaction_type: string; amount_delta: number; balance_after: number; reference_id: string | null; created_at: Date }>(
-      `SELECT TOP 15 transaction_type, amount_delta, balance_after, reference_id, created_at FROM dbo.economy_transactions WHERE player_id = @u ORDER BY id DESC`, { u: user.id }),
+      `SELECT transaction_type, amount_delta, balance_after, reference_id, created_at FROM economy_transactions WHERE player_id = @u ORDER BY created_at DESC, id DESC LIMIT 15`, { u: user.id }),
     query<{ name: string; slot_type: string | null; is_equipped: boolean }>(
-      `SELECT s.name, i.slot_type, i.is_equipped FROM dbo.player_inventory i JOIN dbo.shop_items s ON s.id = i.item_id WHERE i.player_id = @u ORDER BY i.acquired_at DESC`, { u: user.id }),
+      `SELECT s.name, i.slot_type, i.is_equipped FROM player_inventory i JOIN shop_items s ON s.id = i.item_id WHERE i.player_id = @u ORDER BY i.acquired_at DESC`, { u: user.id }),
     query<{ game_id: string; best: number; plays: number }>(
-      `SELECT game_id, MAX(score) AS best, COUNT(*) AS plays FROM dbo.game_runs WHERE user_id = @u AND status = 'SCORED' GROUP BY game_id`, { u: user.id }),
+      `SELECT game_id, MAX(score) AS best, COUNT(*) AS plays FROM game_runs WHERE user_id = @u AND status = 'SCORED' GROUP BY game_id`, { u: user.id }),
   ]);
   const vouchers = await query<{ name: string; serial_code: string; redeemed_at: Date }>(
-    `SELECT s.name, r.serial_code, r.redeemed_at FROM dbo.reward_serials_pool r JOIN dbo.shop_items s ON s.id = r.item_id WHERE r.redeemed_by_user_id = @u ORDER BY r.redeemed_at DESC`, { u: user.id });
+    `SELECT s.name, r.serial_code, r.redeemed_at FROM reward_serials_pool r JOIN shop_items s ON s.id = r.item_id WHERE r.redeemed_by_user_id = @u ORDER BY r.redeemed_at DESC`, { u: user.id });
 
   return (
     <ThemeScope theme="core">

@@ -10,13 +10,13 @@ export const POST = route(async (req) => {
   const postId = str(body.postId, "postId", { max: 64 });
   const choice = str(body.choice, "choice", { max: 10 });
   if (choice !== "AGREE" && choice !== "DISAGREE") throw new AppError("Pick agree or disagree.");
-  const post = await queryOne(`SELECT id FROM dbo.posts WHERE id = @postId AND vertical = 'news' AND status <> 'DRAFT'`, { postId });
+  const post = await queryOne(`SELECT id FROM posts WHERE id = @postId AND vertical = 'news' AND status <> 'DRAFT'`, { postId });
   if (!post) throw new AppError("Poll not found.", 404);
   let xpAwarded = 0;
   try {
     await withTx(async (tx) => {
-      await query(`INSERT INTO dbo.poll_votes (post_id, user_id, choice) VALUES (@postId, @userId, @choice)`, { postId, userId: user.id, choice }, tx);
-      await query(`UPDATE dbo.user_profiles SET xp_total = xp_total + 10, updated_at = GETUTCDATE() WHERE id = @userId`, { userId: user.id }, tx);
+      await query(`INSERT INTO poll_votes (post_id, user_id, choice) VALUES (@postId, @userId, @choice)`, { postId, userId: user.id, choice }, tx);
+      await query(`UPDATE user_profiles SET xp_total = xp_total + 10, updated_at = UTC_TIMESTAMP(3) WHERE id = @userId`, { userId: user.id }, tx);
     });
     xpAwarded = 10;
   } catch (err) {

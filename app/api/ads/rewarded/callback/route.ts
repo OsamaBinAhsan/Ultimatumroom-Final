@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { queryOne, withTx } from "@/lib/db";
+import { queryOne, execute, withTx } from "@/lib/db";
 import { moveCoins, coinsEarnedToday, DAILY_GAME_COIN_CAP, flag } from "@/lib/platform";
 
 /**
@@ -29,13 +29,16 @@ export async function GET(req: Request) {
   if ((await flag("ECONOMY_FREEZE")) || (await flag("MAINTENANCE_MODE"))) return NextResponse.json({ ok: false, error: "economy paused" }, { status: 503 });
 
   const granted = await withTx(async (tx) => {
-    const run = await queryOne<{ coins_awarded: number | null }>(
-      `UPDATE dbo.game_runs SET ad_bonus_claimed = 1 OUTPUT INSERTED.coins_awarded
+    // the UPDATE claims the bonus once (it locks the row); the SELECT reads the reward it doubles
+    const claimed = await execute(
+      `UPDATE game_runs SET ad_bonus_claimed = 1
         WHERE id = @runId AND user_id = @userId AND status = 'SCORED' AND ad_bonus_claimed = 0
-          AND finished_at > DATEADD(MINUTE, -30, GETUTCDATE())`,
+          AND finished_at > (UTC_TIMESTAMP(3) - INTERVAL 30 MINUTE)`,
       { runId, userId },
       tx,
     );
+    if (claimed.affectedRows === 0) return 0;
+    const run = await queryOne<{ coins_awarded: number | null }>(`SELECT coins_awarded FROM game_runs WHERE id = @runId`, { runId }, tx);
     if (!run || !run.coins_awarded) return 0;
     const room = DAILY_GAME_COIN_CAP - (await coinsEarnedToday(tx, userId));
     const bonus = Math.max(0, Math.min(run.coins_awarded, room));

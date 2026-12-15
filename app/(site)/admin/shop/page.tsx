@@ -7,9 +7,9 @@ export default async function AdminShop() {
   await requireSuperAdminPage();
   const rows = await query<{ id: string; name: string; slug: string; category: string; slot_type: string | null; game_id: string | null; price_coins: number; stock_remaining: number; metadata_json: string; is_active: boolean; available: number; redeemed: number }>(
     `SELECT s.id, s.name, s.slug, s.category, s.slot_type, s.game_id, s.price_coins, s.stock_remaining, s.metadata_json, s.is_active,
-            (SELECT COUNT(*) FROM dbo.reward_serials_pool r WHERE r.item_id = s.id AND r.is_redeemed = 0) AS available,
-            (SELECT COUNT(*) FROM dbo.reward_serials_pool r WHERE r.item_id = s.id AND r.is_redeemed = 1) AS redeemed
-       FROM dbo.shop_items s ORDER BY s.category, s.slot_type, s.price_coins`,
+            (SELECT COUNT(*) FROM reward_serials_pool r WHERE r.item_id = s.id AND r.is_redeemed = 0) AS available,
+            (SELECT COUNT(*) FROM reward_serials_pool r WHERE r.item_id = s.id AND r.is_redeemed = 1) AS redeemed
+       FROM shop_items s ORDER BY s.category, s.slot_type, s.price_coins`,
   );
   const items: AdminItem[] = rows.map((r) => {
     let pretty = r.metadata_json;

@@ -1,6 +1,6 @@
 import { route, jsonBody, str, int } from "@/lib/api";
 import { requireRole } from "@/lib/auth";
-import { query, queryOne, AppError, isUniqueViolation } from "@/lib/db";
+import { query, execute, AppError, isUniqueViolation } from "@/lib/db";
 import { slugify } from "@/lib/posts";
 import { audit } from "@/lib/platform";
 import { getGameById } from "@/lib/games/registry";
@@ -39,7 +39,7 @@ export const POST = route(async (req) => {
   const id = `item_${f.slug}`.slice(0, 64);
   try {
     await query(
-      `INSERT INTO dbo.shop_items (id, game_id, name, slug, category, slot_type, price_coins, stock_remaining, metadata_json, is_active)
+      `INSERT INTO shop_items (id, game_id, name, slug, category, slot_type, price_coins, stock_remaining, metadata_json, is_active)
        VALUES (@id, @gameId, @name, @slug, @category, @slotType, @price, @stock, @metadata, @isActive)`,
       { id, ...f },
     );
@@ -56,13 +56,13 @@ export const PUT = route(async (req) => {
   const body = await jsonBody(req);
   const id = str(body.id, "id", { max: 64 });
   const f = parse(body);
-  const row = await queryOne(
-    `UPDATE dbo.shop_items SET game_id = @gameId, name = @name, category = @category, slot_type = @slotType, price_coins = @price,
+  const row = await execute(
+    `UPDATE shop_items SET game_id = @gameId, name = @name, category = @category, slot_type = @slotType, price_coins = @price,
             stock_remaining = @stock, metadata_json = @metadata, is_active = @isActive
-     OUTPUT INSERTED.id WHERE id = @id`,
+     WHERE id = @id`,
     { id, ...f },
   );
-  if (!row) throw new AppError("Item not found.", 404);
+  if (row.affectedRows === 0) throw new AppError("Item not found.", 404);
   await audit(user.id, "SHOP_ITEM_UPDATE", { id, price: f.price, active: f.isActive });
   return { ok: true, id };
 });

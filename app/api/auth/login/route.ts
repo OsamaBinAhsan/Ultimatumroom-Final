@@ -10,8 +10,8 @@ export const POST = route(async (req) => {
   await rateLimit(`login:${clientIp(req)}`, 20, 900);
   await rateLimit(`login-acct:${login}`, 8, 900);
   const row = await queryOne<{ id: string; password_hash: string; session_version: number }>(
-    `SELECT p.id, c.password_hash, c.session_version FROM dbo.user_profiles p
-       JOIN dbo.user_credentials c ON c.user_id = p.id
+    `SELECT p.id, c.password_hash, c.session_version FROM user_profiles p
+       JOIN user_credentials c ON c.user_id = p.id
       WHERE p.is_guest = 0 AND (LOWER(p.email) = @login OR LOWER(p.username) = @login)`,
     { login },
   );

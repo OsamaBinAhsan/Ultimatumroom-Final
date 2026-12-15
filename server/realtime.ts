@@ -11,7 +11,7 @@
  */
 import { createServer } from "node:http";
 import { Server, type Socket } from "socket.io";
-import type { Transaction } from "mssql";
+import type { Tx as Transaction } from "../lib/db";
 import { verifyTicket, type TicketClaims } from "../lib/realtime/ticket";
 import { getGame, type GameMeta } from "../lib/games/registry";
 import { startRun, settleScore, gearMods, weeklyRank } from "../lib/arcade";
@@ -182,8 +182,8 @@ function tickRoom(room: Room) {
 async function rewardBlock(tx: Transaction, room: Room, userId: string, seconds: number, minSeconds: number, meta?: Record<string, unknown>): Promise<string | null> {
   if (seconds < minSeconds) return "Match was too short to pay coins.";
   const today = await queryOne<{ n: number }>(
-    `SELECT COUNT(*) AS n FROM dbo.game_runs WHERE user_id = @u AND game_id = @g AND room_code IS NOT NULL AND status = 'SCORED'
-        AND coins_awarded > 0 AND finished_at >= CAST(GETUTCDATE() AS DATE)`,
+    `SELECT COUNT(*) AS n FROM game_runs WHERE user_id = @u AND game_id = @g AND room_code IS NOT NULL AND status = 'SCORED'
+        AND coins_awarded > 0 AND finished_at >= UTC_DATE()`,
     { u: userId, g: room.game.id },
     tx,
   );
@@ -191,9 +191,9 @@ async function rewardBlock(tx: Transaction, room: Room, userId: string, seconds:
   const opponent = typeof meta?.opponent === "string" ? meta.opponent : null;
   if (opponent) {
     const pair = await queryOne<{ n: number }>(
-      `SELECT COUNT(*) AS n FROM dbo.leaderboards l JOIN dbo.game_runs r ON r.id = l.run_id
-        WHERE l.user_id = @u AND l.game_id = @g AND JSON_VALUE(l.metadata_json, '$.opponent') = @o
-          AND r.coins_awarded > 0 AND l.submitted_at >= CAST(GETUTCDATE() AS DATE)`,
+      `SELECT COUNT(*) AS n FROM leaderboards l JOIN game_runs r ON r.id = l.run_id
+        WHERE l.user_id = @u AND l.game_id = @g AND JSON_UNQUOTE(JSON_EXTRACT(l.metadata_json, '$.opponent')) = @o
+          AND r.coins_awarded > 0 AND l.submitted_at >= UTC_DATE()`,
       { u: userId, g: room.game.id, o: opponent },
       tx,
     );

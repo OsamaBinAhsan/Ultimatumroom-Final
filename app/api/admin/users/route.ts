@@ -8,7 +8,7 @@ export const POST = route(async (req) => {
   const admin = await requireRole("SUPER_ADMIN");
   const body = await jsonBody(req);
   const userId = str(body.userId, "userId", { max: 64 });
-  const target = await queryOne<{ id: string; username: string; is_guest: boolean }>(`SELECT id, username, is_guest FROM dbo.user_profiles WHERE id = @userId`, { userId });
+  const target = await queryOne<{ id: string; username: string; is_guest: boolean }>(`SELECT id, username, is_guest FROM user_profiles WHERE id = @userId`, { userId });
   if (!target) throw new AppError("User not found.", 404);
 
   if (body.action === "role") {
@@ -16,8 +16,8 @@ export const POST = route(async (req) => {
     if (!["USER", "EDITOR", "SUPER_ADMIN"].includes(role)) throw new AppError("Unknown role.");
     if (target.is_guest) throw new AppError("Guests can't be staff.");
     if (target.id === admin.id && role !== "SUPER_ADMIN") throw new AppError("You can't demote yourself.");
-    await query(`UPDATE dbo.user_profiles SET role = @role, updated_at = GETUTCDATE() WHERE id = @userId`, { role, userId });
-    await query(`UPDATE dbo.user_credentials SET session_version = session_version + 1 WHERE user_id = @userId AND @self = 0`, { userId, self: target.id === admin.id ? 1 : 0 });
+    await query(`UPDATE user_profiles SET role = @role, updated_at = UTC_TIMESTAMP(3) WHERE id = @userId`, { role, userId });
+    await query(`UPDATE user_credentials SET session_version = session_version + 1 WHERE user_id = @userId AND @self = 0`, { userId, self: target.id === admin.id ? 1 : 0 });
     await audit(admin.id, "ROLE_CHANGE", { userId, username: target.username, role });
     return { ok: true };
   }

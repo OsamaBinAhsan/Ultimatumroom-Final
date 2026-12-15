@@ -13,7 +13,7 @@ export default async function AdminLeaderboards() {
   const cur = isoWeekId();
   const [boards, paid, history] = await Promise.all([
     Promise.all(GAMES.map(async (g) => ({ g, cur: await weeklyBoard(g.id, 10, cur), prev: await weeklyBoard(g.id, 10, prev) }))),
-    queryOne<{ n: number }>(`SELECT COUNT(DISTINCT game_id) AS n FROM dbo.leaderboard_payout_logs WHERE week_identifier = @prev`, { prev }),
+    queryOne<{ n: number }>(`SELECT COUNT(DISTINCT game_id) AS n FROM leaderboard_payout_logs WHERE week_identifier = @prev`, { prev }),
     payoutHistory(40),
   ]);
   const withScores = boards.filter((b) => b.prev.length > 0).length;

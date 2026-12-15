@@ -12,11 +12,11 @@ export const POST = route(async (req) => {
 
   await withTx(async (tx) => {
     if (itemId) {
-      const owned = await queryOne(`SELECT 1 AS x FROM dbo.player_inventory WHERE player_id = @p AND item_id = @i AND slot_type = @slot`, { p: user.id, i: itemId, slot }, tx);
+      const owned = await queryOne(`SELECT 1 AS x FROM player_inventory WHERE player_id = @p AND item_id = @i AND slot_type = @slot`, { p: user.id, i: itemId, slot }, tx);
       if (!owned) throw new AppError("You don't own that item for this slot.", 404);
     }
-    await query(`UPDATE dbo.player_inventory SET is_equipped = 0 WHERE player_id = @p AND slot_type = @slot AND is_equipped = 1`, { p: user.id, slot }, tx);
-    if (itemId) await query(`UPDATE dbo.player_inventory SET is_equipped = 1 WHERE player_id = @p AND item_id = @i`, { p: user.id, i: itemId }, tx);
+    await query(`UPDATE player_inventory SET is_equipped = 0 WHERE player_id = @p AND slot_type = @slot AND is_equipped = 1`, { p: user.id, slot }, tx);
+    if (itemId) await query(`UPDATE player_inventory SET is_equipped = 1 WHERE player_id = @p AND item_id = @i`, { p: user.id, i: itemId }, tx);
   });
   return { ok: true };
 });

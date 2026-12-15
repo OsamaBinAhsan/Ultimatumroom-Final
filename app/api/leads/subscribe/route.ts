@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { route, jsonBody, str, clientIp, EMAIL_RE } from "@/lib/api";
 import { query, AppError, isUniqueViolation } from "@/lib/db";
 import { rateLimit } from "@/lib/platform";
@@ -16,9 +17,9 @@ export const POST = route(async (req) => {
   let isNew = true;
   try {
     await query(
-      `INSERT INTO dbo.lead_subscribers (email, source_vertical, lead_magnet_slug, nurture_step, next_nurture_at)
-       VALUES (@email, @vertical, @magnet, 0, GETUTCDATE())`,
-      { email, vertical: magnet.vertical, magnet: magnet.slug },
+      `INSERT INTO lead_subscribers (email, source_vertical, lead_magnet_slug, nurture_step, next_nurture_at, unsubscribe_token)
+       VALUES (@email, @vertical, @magnet, 0, UTC_TIMESTAMP(3), @token)`,
+      { email, vertical: magnet.vertical, magnet: magnet.slug, token: randomBytes(16).toString("hex") },
     );
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;

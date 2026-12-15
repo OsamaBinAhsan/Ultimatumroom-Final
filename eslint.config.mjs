@@ -12,6 +12,11 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // copied front-end kit (plain browser scripts, linted upstream)
+    "public/assets/**",
+    ".taste-skill/**",
+    ".claude/**",
+    "graphify-out/**",
   ]),
 ]);
 

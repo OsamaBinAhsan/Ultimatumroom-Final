@@ -18,7 +18,7 @@ export async function processWeeklyPayouts(week: string, processedBy: string) {
 
   const summary: { game: string; winners: number; coins: number; skipped?: string }[] = [];
   for (const game of GAMES) {
-    const already = await queryOne(`SELECT TOP 1 1 AS x FROM dbo.leaderboard_payout_logs WHERE week_identifier = @week AND game_id = @gameId`, { week, gameId: game.id });
+    const already = await queryOne(`SELECT 1 AS x FROM leaderboard_payout_logs WHERE week_identifier = @week AND game_id = @gameId LIMIT 1`, { week, gameId: game.id });
     if (already) { summary.push({ game: game.title, winners: 0, coins: 0, skipped: "already paid" }); continue; }
     const top = await weeklyBoard(game.id, 10, week);
     if (top.length === 0) { summary.push({ game: game.title, winners: 0, coins: 0, skipped: "no scores" }); continue; }
@@ -28,7 +28,7 @@ export async function processWeeklyPayouts(week: string, processedBy: string) {
       for (const row of top) {
         const reward = PAYOUT_TIERS[row.rank] ?? 0;
         await query(
-          `INSERT INTO dbo.leaderboard_payout_logs (week_identifier, game_id, user_id, rank_position, score, coins_awarded, processed_by)
+          `INSERT INTO leaderboard_payout_logs (week_identifier, game_id, user_id, rank_position, score, coins_awarded, processed_by)
            VALUES (@week, @gameId, @userId, @rank, @score, @reward, @by)`,
           { week, gameId: game.id, userId: row.userId, rank: row.rank, score: row.score, reward, by: processedBy.slice(0, 64) },
           tx,
@@ -47,9 +47,10 @@ export async function processWeeklyPayouts(week: string, processedBy: string) {
 
 export async function payoutHistory(limit = 100) {
   return query<{ week_identifier: string; game_id: string; username: string; rank_position: number; score: number; coins_awarded: number; processed_by: string; created_at: Date }>(
-    `SELECT TOP (@limit) l.week_identifier, l.game_id, p.username, l.rank_position, l.score, l.coins_awarded, l.processed_by, l.created_at
-       FROM dbo.leaderboard_payout_logs l JOIN dbo.user_profiles p ON p.id = l.user_id
-      ORDER BY l.created_at DESC, l.game_id, l.rank_position`,
-    { limit },
+    `SELECT l.week_identifier, l.game_id, p.username, l.rank_position, l.score, l.coins_awarded, l.processed_by, l.created_at
+       FROM leaderboard_payout_logs l JOIN user_profiles p ON p.id = l.user_id
+      ORDER BY l.created_at DESC, l.game_id, l.rank_position
+      LIMIT @limit`,
+    { limit: Math.max(1, Math.floor(limit)) },
   );
 }

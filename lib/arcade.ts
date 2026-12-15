@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
-import type { Transaction } from "mssql";
-import { query, queryOne, withTx, AppError } from "./db";
+import type { Tx as Transaction } from "./db";
+import { query, queryOne, execute, withTx, AppError } from "./db";
 import { isoWeekId, moveCoins, coinsEarnedToday, DAILY_GAME_COIN_CAP, flag } from "./platform";
 import type { EquippedLoadout, ScoreSubmissionResponse } from "./types/arcade";
 import type { GameMeta } from "./games/registry";
@@ -14,7 +14,7 @@ export async function getEquippedLoadout(userId: string | null, gameId?: string)
   if (!userId) return {};
   const rows = await query<InvRow>(
     `SELECT i.slot_type, s.metadata_json, s.game_id
-       FROM dbo.player_inventory i JOIN dbo.shop_items s ON s.id = i.item_id
+       FROM player_inventory i JOIN shop_items s ON s.id = i.item_id
       WHERE i.player_id = @userId AND i.is_equipped = 1`,
     { userId },
   );
@@ -59,7 +59,7 @@ export async function startRun(userId: string, game: GameMeta, roomCode: string 
   const id = randomUUID();
   const seed = randomInt(1, 2 ** 31 - 1);
   await query(
-    `INSERT INTO dbo.game_runs (id, game_id, user_id, seed, room_code, loadout_json) VALUES (@id, @gameId, @userId, @seed, @room, @loadout)`,
+    `INSERT INTO game_runs (id, game_id, user_id, seed, room_code, loadout_json) VALUES (@id, @gameId, @userId, @seed, @room, @loadout)`,
     { id, gameId: game.id, userId, seed, room: roomCode, loadout: JSON.stringify(gearMods(loadout, game)) },
   );
   return { runId: id, seed, loadout };
@@ -68,14 +68,14 @@ export async function startRun(userId: string, game: GameMeta, roomCode: string 
 export async function loadRun(runId: string) {
   return queryOne<{ id: string; game_id: string; user_id: string; seed: number; status: string; loadout_json: string | null; started_at: Date; elapsed_ms: number }>(
     `SELECT id, game_id, user_id, seed, status, loadout_json, started_at,
-            DATEDIFF_BIG(MILLISECOND, started_at, GETUTCDATE()) AS elapsed_ms
-       FROM dbo.game_runs WHERE id = @runId`,
+            (TIMESTAMPDIFF(MICROSECOND, started_at, UTC_TIMESTAMP(3)) DIV 1000) AS elapsed_ms
+       FROM game_runs WHERE id = @runId`,
     { runId },
   );
 }
 
 export async function rejectRun(runId: string, reason: string) {
-  await query(`UPDATE dbo.game_runs SET status = 'REJECTED', reject_reason = @reason, finished_at = GETUTCDATE() WHERE id = @runId AND status = 'STARTED'`, { runId, reason });
+  await query(`UPDATE game_runs SET status = 'REJECTED', reject_reason = @reason, finished_at = UTC_TIMESTAMP(3) WHERE id = @runId AND status = 'STARTED'`, { runId, reason });
 }
 
 /**
@@ -101,32 +101,31 @@ export async function settleScore(p: {
   const frozen = (await flag("ECONOMY_FREEZE")) || (await flag("MAINTENANCE_MODE"));
 
   const result = await withTx(async (tx) => {
-    const claimed = await queryOne<{ id: string }>(
-      `UPDATE dbo.game_runs SET status = 'SCORED', score = @score, finished_at = GETUTCDATE()
-       OUTPUT INSERTED.id
+    const claimed = await execute(
+      `UPDATE game_runs SET status = 'SCORED', score = @score, finished_at = UTC_TIMESTAMP(3)
        WHERE id = @runId AND user_id = @userId AND status = 'STARTED'`,
       { runId: p.runId, userId: p.userId, score: p.score },
       tx,
     );
-    if (!claimed) throw new AppError("This run was already submitted.", 409);
+    if (claimed.affectedRows === 0) throw new AppError("This run was already submitted.", 409);
 
     // Lock the player's wallet before any cap is read. Every coin-paying settle for
     // this player (any game, solo or multiplayer) queues here, so the daily-cap and
     // rewardGate reads below see earlier settles' committed coins instead of racing
     // them. Taken first so all settles acquire locks in the same order.
     const wallet = await queryOne<{ coin_balance: number }>(
-      `SELECT coin_balance FROM dbo.wallets WITH (UPDLOCK, ROWLOCK) WHERE player_id = @userId`,
+      `SELECT coin_balance FROM wallets WHERE player_id = @userId FOR UPDATE`,
       { userId: p.userId },
       tx,
     );
 
     const prevBest = await queryOne<{ best: number | null }>(
-      `SELECT MAX(score) AS best FROM dbo.leaderboards WITH (UPDLOCK) WHERE game_id = @gameId AND user_id = @userId AND week_identifier = @week`,
+      `SELECT MAX(score) AS best FROM leaderboards WHERE game_id = @gameId AND user_id = @userId AND week_identifier = @week FOR UPDATE`,
       { gameId: p.game.id, userId: p.userId, week },
       tx,
     );
     await query(
-      `INSERT INTO dbo.leaderboards (game_id, user_id, score, metadata_json, week_identifier, run_id) VALUES (@gameId, @userId, @score, @meta, @week, @runId)`,
+      `INSERT INTO leaderboards (game_id, user_id, score, metadata_json, week_identifier, run_id) VALUES (@gameId, @userId, @score, @meta, @week, @runId)`,
       { gameId: p.game.id, userId: p.userId, score: p.score, meta: p.metadata ? JSON.stringify(p.metadata) : null, week, runId: p.runId },
       tx,
     );
@@ -144,11 +143,11 @@ export async function settleScore(p: {
     }
     if (coins > 0) {
       balance = await moveCoins(tx, { playerId: p.userId, delta: coins, type: "GAME_REWARD", referenceId: p.game.id, idempotencyKey: `run:${p.runId}` });
-      await query(`UPDATE dbo.game_runs SET coins_awarded = @coins WHERE id = @runId`, { coins, runId: p.runId }, tx);
+      await query(`UPDATE game_runs SET coins_awarded = @coins WHERE id = @runId`, { coins, runId: p.runId }, tx);
     } else {
       balance = wallet?.coin_balance ?? 0;
     }
-    await query(`UPDATE dbo.user_profiles SET xp_total = xp_total + 5, updated_at = GETUTCDATE() WHERE id = @userId`, { userId: p.userId }, tx);
+    await query(`UPDATE user_profiles SET xp_total = xp_total + 5, updated_at = UTC_TIMESTAMP(3) WHERE id = @userId`, { userId: p.userId }, tx);
     return { coins, capped, balance, blockedReason, isNewPersonalBest: prevBest?.best == null || p.score > prevBest.best };
   });
 
@@ -167,7 +166,7 @@ export async function settleScore(p: {
 
 export async function weeklyRank(gameId: string, userId: string, week = isoWeekId()) {
   const row = await queryOne<{ rank_pos: number }>(
-    `WITH best AS (SELECT user_id, MAX(score) AS score FROM dbo.leaderboards WHERE game_id = @gameId AND week_identifier = @week GROUP BY user_id)
+    `WITH best AS (SELECT user_id, MAX(score) AS score FROM leaderboards WHERE game_id = @gameId AND week_identifier = @week GROUP BY user_id)
      SELECT (SELECT COUNT(*) FROM best b2 WHERE b2.score > b.score) + 1 AS rank_pos FROM best b WHERE b.user_id = @userId`,
     { gameId, userId, week },
   );
@@ -180,16 +179,17 @@ export interface BoardRow { rank: number; userId: string; username: string; scor
 export async function weeklyBoard(gameId: string, limit = 10, week = isoWeekId()): Promise<BoardRow[]> {
   const rows = await query<{ rank_pos: number; user_id: string; username: string; score: number; first_at: Date }>(
     `WITH best AS (
-        SELECT l.user_id, MAX(l.score) AS score FROM dbo.leaderboards l
+        SELECT l.user_id, MAX(l.score) AS score FROM leaderboards l
          WHERE l.game_id = @gameId AND l.week_identifier = @week GROUP BY l.user_id),
       firsts AS (
         SELECT b.user_id, b.score, MIN(l.submitted_at) AS first_at FROM best b
-          JOIN dbo.leaderboards l ON l.user_id = b.user_id AND l.game_id = @gameId AND l.week_identifier = @week AND l.score = b.score
+          JOIN leaderboards l ON l.user_id = b.user_id AND l.game_id = @gameId AND l.week_identifier = @week AND l.score = b.score
          GROUP BY b.user_id, b.score)
-     SELECT TOP (@limit) ROW_NUMBER() OVER (ORDER BY f.score DESC, f.first_at ASC) AS rank_pos, f.user_id, p.username, f.score, f.first_at
-       FROM firsts f JOIN dbo.user_profiles p ON p.id = f.user_id
-      ORDER BY f.score DESC, f.first_at ASC`,
-    { gameId, week, limit },
+     SELECT ROW_NUMBER() OVER (ORDER BY f.score DESC, f.first_at ASC) AS rank_pos, f.user_id, p.username, f.score, f.first_at
+       FROM firsts f JOIN user_profiles p ON p.id = f.user_id
+      ORDER BY f.score DESC, f.first_at ASC
+      LIMIT @limit`,
+    { gameId, week, limit: Math.max(1, Math.floor(limit)) },
   );
   return rows.map((r) => ({ rank: Number(r.rank_pos), userId: r.user_id, username: r.username, score: r.score, submittedAt: r.first_at }));
 }

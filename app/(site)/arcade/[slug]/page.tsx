@@ -38,7 +38,7 @@ export default async function GamePage({ params }: PageProps<"/arcade/[slug]">) 
   let slots: SlotChoice[] = game.supportedSlots.map((s) => ({ slot: s, label: SLOT_LABEL[s], equipped: null, owned: [] }));
   if (user) {
     const inv = await query<{ item_id: string; name: string; slot_type: string; is_equipped: boolean; game_id: string | null }>(
-      `SELECT i.item_id, s.name, i.slot_type, i.is_equipped, s.game_id FROM dbo.player_inventory i JOIN dbo.shop_items s ON s.id = i.item_id
+      `SELECT i.item_id, s.name, i.slot_type, i.is_equipped, s.game_id FROM player_inventory i JOIN shop_items s ON s.id = i.item_id
         WHERE i.player_id = @u AND i.slot_type IS NOT NULL`,
       { u: user.id },
     );

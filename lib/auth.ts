@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
 import { randomBytes, scrypt as _scrypt, timingSafeEqual, randomUUID } from "node:crypto";
 import { promisify } from "node:util";
-import { query, queryOne, AppError } from "./db";
+import { query, queryOne, withTx, AppError } from "./db";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -91,9 +91,9 @@ export async function loadUser(userId: string, version: number): Promise<Current
     coin_balance: number | null; session_version: number | null;
   }>(
     `SELECT p.id, p.username, p.email, p.role, p.xp_total, p.is_guest, w.coin_balance, c.session_version
-       FROM dbo.user_profiles p
-       LEFT JOIN dbo.wallets w ON w.player_id = p.id
-       LEFT JOIN dbo.user_credentials c ON c.user_id = p.id
+       FROM user_profiles p
+       LEFT JOIN wallets w ON w.player_id = p.id
+       LEFT JOIN user_credentials c ON c.user_id = p.id
       WHERE p.id = @id`,
     { id: userId },
   );
@@ -127,11 +127,11 @@ export async function requireRole(...roles: Role[]) {
 export async function createGuest(): Promise<CurrentUser> {
   const id = randomUUID();
   const handle = `guest-${randomBytes(3).toString("hex")}`;
-  await query(
-    `INSERT INTO dbo.user_profiles (id, username, email, is_guest) VALUES (@id, @username, @email, 1);
-     INSERT INTO dbo.wallets (player_id) VALUES (@id);`,
-    { id, username: handle, email: `${id}@guest.invalid` },
-  );
+  const params = { id, username: handle, email: `${id}@guest.invalid` };
+  await withTx(async (tx) => {
+    await query(`INSERT INTO user_profiles (id, username, email, is_guest) VALUES (@id, @username, @email, 1)`, params, tx);
+    await query(`INSERT INTO wallets (player_id) VALUES (@id)`, params, tx);
+  });
   await setSessionCookie(id, 1);
   return { id, username: handle, email: "", role: "USER", xp: 0, isGuest: true, coins: 0 };
 }

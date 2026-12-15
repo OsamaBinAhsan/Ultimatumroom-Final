@@ -15,6 +15,6 @@ export const POST = route(async (req) => {
   if (!TOPICS.includes(topic)) throw new AppError("Pick a topic.");
   const message = str(body.message, "Message", { min: 10, max: 4000 });
   const company = typeof body.company === "string" ? body.company.trim().slice(0, 150) : null;
-  await query(`INSERT INTO dbo.contact_inquiries (name, email, company, topic, message) VALUES (@name, @email, @company, @topic, @message)`, { name, email, company, topic, message });
+  await query(`INSERT INTO contact_inquiries (name, email, company, topic, message) VALUES (@name, @email, @company, @topic, @message)`, { name, email, company, topic, message });
   return { ok: true };
 });

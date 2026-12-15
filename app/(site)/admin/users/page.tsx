@@ -8,10 +8,10 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/use
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 100) : "";
   const guests = sp.guests === "1";
   const users = await query<{ id: string; username: string; email: string; role: string; is_guest: boolean; coin_balance: number; created_at: Date }>(
-    `SELECT TOP 100 p.id, p.username, p.email, p.role, p.is_guest, ISNULL(w.coin_balance, 0) AS coin_balance, p.created_at
-       FROM dbo.user_profiles p LEFT JOIN dbo.wallets w ON w.player_id = p.id
-      WHERE (@q = '' OR p.username LIKE '%' + @q + '%' OR p.email LIKE '%' + @q + '%') AND (@guests = 1 OR p.is_guest = 0)
-      ORDER BY p.created_at DESC`,
+    `SELECT p.id, p.username, p.email, p.role, p.is_guest, COALESCE(w.coin_balance, 0) AS coin_balance, p.created_at
+       FROM user_profiles p LEFT JOIN wallets w ON w.player_id = p.id
+      WHERE (@q = '' OR p.username LIKE CONCAT('%', @q, '%') OR p.email LIKE CONCAT('%', @q, '%')) AND (@guests = 1 OR p.is_guest = 0)
+      ORDER BY p.created_at DESC LIMIT 100`,
     { q, guests: guests ? 1 : 0 },
   );
   return (

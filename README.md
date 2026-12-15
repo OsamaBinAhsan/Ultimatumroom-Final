@@ -3,7 +3,7 @@
 An arcade with a weekly coin tournament, a coin shop, and five editorial sections (Reviews, Style Lab, Recipes, News, Blogs), built from the *UltimatumRoom Master Platform Documentation v4.0.0*.
 
 - **Web app:** Next.js 16 (App Router, React 19), TypeScript
-- **Database:** Microsoft SQL Server 2022 or Azure SQL (`mssql`)
+- **Database:** MySQL 8.0 or TiDB Cloud Starter (`mysql2`)
 - **Realtime game server:** Node + Socket.io (separate process, `server/realtime.ts`)
 
 ---
@@ -32,7 +32,7 @@ The doc's design had a few holes that matter because coins can be swapped for re
 2. **No host-authority multiplayer.** The doc used PeerJS with the host's browser deciding results. All four multiplayer games run on the authoritative Socket.io server instead; browsers only send inputs.
 3. **Rewarded ads double coins, never scores.** The rewarded-video callback is a signed server-to-server call (HMAC) and only adds coins for one run, inside the daily cap.
 4. **Economy limits:** 600 coins/day from games per account, coin-paying multiplayer matches capped per game per day, max 3 coin-paying Hyper-Chess games per day against the same opponent, minimum match length to pay.
-5. **Shop:** prices and ownership are checked on the server with row locks; double-clicks can't double-charge; voucher codes are allocated with `READPAST` so two buyers never get the same code; per-user voucher limits.
+5. **Shop:** prices and ownership are checked on the server with row locks; double-clicks can't double-charge; voucher codes are allocated under a row lock on the item so two buyers never get the same code; per-user voucher limits.
 6. **Payouts:** only a finished week can be paid, each player's best score counts once, each week/game is paid at most once (unique constraints + idempotency keys), and boards are kept by week instead of being truncated.
 7. **Kill switches:** Economy freeze and Maintenance mode in the admin console.
 8. Same-origin checks on every write, rate limits, parameterised SQL everywhere, sanitised Markdown, escaped JSON-LD.
@@ -43,10 +43,10 @@ Every schema addition is marked `[ADDED]` in `db/schema.sql` with the reason.
 
 ## Run it locally
 
-You need **Node 20+** and a **SQL Server** you can reach. The quickest local option is Docker:
+You need **Node 20+** and a **MySQL 8** server you can reach. The quickest local option is Docker:
 
 ```bash
-docker run -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD='Your_Strong_Passw0rd' -p 1433:1433 -d --name mssql mcr.microsoft.com/mssql/server:2022-latest
+docker run -e MYSQL_ROOT_PASSWORD=change-me -p 3306:3306 -d --name ultimatumroom-mysql mysql:8.4
 ```
 
 Then:
@@ -79,7 +79,7 @@ The web app and the realtime server are two separate deployments.
 
 **Web app → Vercel (or any Node host).** Set the environment variables from `.env.example`. `vercel.json` schedules two cron jobs: weekly payouts every Monday 00:05 UTC (right after the board closes) and the lead-magnet email queue daily. Vercel sends `Authorization: Bearer $CRON_SECRET` automatically when `CRON_SECRET` is set.
 
-**Database → Azure SQL** (or SQL Server anywhere). Create the database in the portal, set `DATABASE_URL` (or the `MSSQL_*` parts with `MSSQL_ENCRYPT=true`), then run `npm run db:setup` once from your machine.
+**Database → TiDB Cloud Starter** (free, MySQL-compatible; any MySQL 8 host also works). Create a cluster, copy its connection URL into `DATABASE_URL` with `MYSQL_SSL=true` in Vercel's environment variables and in your local `.env.local` (never commit it or paste it anywhere public), then run `npm run db:setup` once from your machine.
 
 **Realtime server → any host that keeps a Node process running** (Railway, Render, Fly.io, Azure App Service, a small VPS). Vercel can't host it because it holds WebSocket connections open. Start command: `npm run realtime`. It needs the same `AUTH_SECRET` and database settings as the web app, plus `REALTIME_ALLOWED_ORIGINS` set to your site URL. Point `NEXT_PUBLIC_REALTIME_URL` in the web app at it. Run a single instance (rooms live in memory).
 

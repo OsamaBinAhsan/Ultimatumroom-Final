@@ -26,7 +26,7 @@ export default async function NewsArticle({ params }: PageProps<"/news/[slug]">)
   if (!post) notFound();
   const m = post.meta as NewsMeta;
   const [sibs, totals, user, latest] = await Promise.all([siblings(post), pollTotals(post.id), getCurrentUser(), listPosts("news", 8)]);
-  const vote = user && !user.isGuest ? await queryOne<{ choice: string }>(`SELECT choice FROM dbo.poll_votes WHERE post_id = @p AND user_id = @u`, { p: post.id, u: user.id }) : null;
+  const vote = user && !user.isGuest ? await queryOne<{ choice: string }>(`SELECT choice FROM poll_votes WHERE post_id = @p AND user_id = @u`, { p: post.id, u: user.id }) : null;
   const url = `${siteUrl()}/news/${post.slug}`;
   return (
     <ThemeScope theme="news">

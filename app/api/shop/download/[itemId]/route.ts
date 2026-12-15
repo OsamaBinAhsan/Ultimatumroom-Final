@@ -9,7 +9,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ itemId: string
   let user;
   try { user = await requireUser(); } catch { return new Response("Sign in to download.", { status: 401 }); }
   const row = await queryOne<{ metadata_json: string; name: string }>(
-    `SELECT s.metadata_json, s.name FROM dbo.player_inventory i JOIN dbo.shop_items s ON s.id = i.item_id
+    `SELECT s.metadata_json, s.name FROM player_inventory i JOIN shop_items s ON s.id = i.item_id
       WHERE i.player_id = @p AND i.item_id = @i AND s.category = 'DIGITAL_DOWNLOAD'`,
     { p: user.id, i: itemId },
   );

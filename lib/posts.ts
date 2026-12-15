@@ -49,11 +49,11 @@ interface Row {
 const SELECT = `SELECT p.id, p.vertical, p.slug, p.title, p.excerpt, p.bluf_summary_json, p.body_markdown, p.vertical_meta_json,
   p.cover_image_url, a.username AS author_name, p.status, p.scheduled_for,
   COALESCE(p.published_at, p.scheduled_for) AS published_at, p.updated_at,
-  (SELECT STRING_AGG(t.display_name, '|') FROM dbo.post_tag_relations r JOIN dbo.content_tags t ON t.id = r.tag_id WHERE r.post_id = p.id) AS tags
-  FROM dbo.posts p JOIN dbo.user_profiles a ON a.id = p.author_id`;
+  (SELECT GROUP_CONCAT(t.display_name SEPARATOR '|') FROM post_tag_relations r JOIN content_tags t ON t.id = r.tag_id WHERE r.post_id = p.id) AS tags
+  FROM posts p JOIN user_profiles a ON a.id = p.author_id`;
 
 /** Live = published, or scheduled and its time has come (no premature publishing). */
-export const LIVE = `(p.status = 'PUBLISHED' OR (p.status = 'SCHEDULED' AND p.scheduled_for <= GETUTCDATE()))`;
+export const LIVE = `(p.status = 'PUBLISHED' OR (p.status = 'SCHEDULED' AND p.scheduled_for <= UTC_TIMESTAMP(3)))`;
 
 function parse<T>(json: string | null, fallback: T): T {
   if (!json) return fallback;
@@ -70,12 +70,12 @@ function toPost(r: Row): Post {
 }
 
 export async function listPosts(vertical: Vertical, limit = 50): Promise<Post[]> {
-  const rows = await query<Row>(`${SELECT} WHERE p.vertical = @vertical AND ${LIVE} ORDER BY COALESCE(p.published_at, p.scheduled_for) DESC OFFSET 0 ROWS FETCH NEXT @limit ROWS ONLY`, { vertical, limit });
+  const rows = await query<Row>(`${SELECT} WHERE p.vertical = @vertical AND ${LIVE} ORDER BY COALESCE(p.published_at, p.scheduled_for) DESC LIMIT @limit`, { vertical, limit });
   return rows.map(toPost);
 }
 
 export async function latestAcross(limit = 12): Promise<Post[]> {
-  const rows = await query<Row>(`${SELECT} WHERE ${LIVE} ORDER BY COALESCE(p.published_at, p.scheduled_for) DESC OFFSET 0 ROWS FETCH NEXT @limit ROWS ONLY`, { limit });
+  const rows = await query<Row>(`${SELECT} WHERE ${LIVE} ORDER BY COALESCE(p.published_at, p.scheduled_for) DESC LIMIT @limit`, { limit });
   return rows.map(toPost);
 }
 
@@ -95,21 +95,21 @@ export async function listAllForAdmin(vertical?: Vertical): Promise<Post[]> {
 }
 
 export async function siblings(post: Post, limit = 3): Promise<Post[]> {
-  const rows = await query<Row>(`${SELECT} WHERE p.vertical = @vertical AND p.id <> @id AND ${LIVE} ORDER BY COALESCE(p.published_at, p.scheduled_for) DESC OFFSET 0 ROWS FETCH NEXT @limit ROWS ONLY`, { vertical: post.vertical, id: post.id, limit });
+  const rows = await query<Row>(`${SELECT} WHERE p.vertical = @vertical AND p.id <> @id AND ${LIVE} ORDER BY COALESCE(p.published_at, p.scheduled_for) DESC LIMIT @limit`, { vertical: post.vertical, id: post.id, limit });
   return rows.map(toPost);
 }
 
 export async function allLiveSlugs() {
-  return query<{ vertical: Vertical; slug: string; updated_at: Date }>(`SELECT p.vertical, p.slug, p.updated_at FROM dbo.posts p WHERE ${LIVE}`);
+  return query<{ vertical: Vertical; slug: string; updated_at: Date }>(`SELECT p.vertical, p.slug, p.updated_at FROM posts p WHERE ${LIVE}`);
 }
 
 export async function pollTotals(postId: string) {
-  const rows = await query<{ choice: string; n: number }>(`SELECT choice, COUNT(*) AS n FROM dbo.poll_votes WHERE post_id = @postId GROUP BY choice`, { postId });
+  const rows = await query<{ choice: string; n: number }>(`SELECT choice, COUNT(*) AS n FROM poll_votes WHERE post_id = @postId GROUP BY choice`, { postId });
   return { agree: rows.find((r) => r.choice === "AGREE")?.n ?? 0, disagree: rows.find((r) => r.choice === "DISAGREE")?.n ?? 0 };
 }
 
 export async function reactionCounts(postId: string): Promise<Record<string, number>> {
-  const rows = await query<{ reaction: string; n: number }>(`SELECT reaction, COUNT(*) AS n FROM dbo.post_reactions WHERE post_id = @postId GROUP BY reaction`, { postId });
+  const rows = await query<{ reaction: string; n: number }>(`SELECT reaction, COUNT(*) AS n FROM post_reactions WHERE post_id = @postId GROUP BY reaction`, { postId });
   return Object.fromEntries(rows.map((r) => [r.reaction, r.n]));
 }
 

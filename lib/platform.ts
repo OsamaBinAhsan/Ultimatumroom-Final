@@ -1,5 +1,5 @@
-import { query, queryOne, AppError, Params } from "./db";
-import type sql from "mssql";
+import { query, queryOne, execute, withTx, AppError, Params } from "./db";
+import type { Tx } from "./db";
 
 /* ---------------- platform_settings kill-switches (doc §10.2) ---------------- */
 
@@ -7,14 +7,14 @@ export type SettingKey = "ECONOMY_FREEZE" | "MAINTENANCE_MODE";
 
 export async function getSettings(): Promise<Record<string, string>> {
   const rows = await query<{ setting_key: string; setting_value: string }>(
-    "SELECT setting_key, setting_value FROM dbo.platform_settings",
+    "SELECT setting_key, setting_value FROM platform_settings",
   );
   return Object.fromEntries(rows.map((r) => [r.setting_key, r.setting_value]));
 }
 
 export async function flag(key: SettingKey) {
   const row = await queryOne<{ setting_value: string }>(
-    "SELECT setting_value FROM dbo.platform_settings WHERE setting_key = @key",
+    "SELECT setting_value FROM platform_settings WHERE setting_key = @key",
     { key },
   );
   return row?.setting_value === "true";
@@ -29,10 +29,8 @@ export async function assertEconomyOpen() {
 
 export async function setSetting(key: SettingKey, value: string) {
   await query(
-    `MERGE dbo.platform_settings AS t
-     USING (SELECT @key AS setting_key) AS s ON t.setting_key = s.setting_key
-     WHEN MATCHED THEN UPDATE SET setting_value = @value, updated_at = GETUTCDATE()
-     WHEN NOT MATCHED THEN INSERT (setting_key, setting_value) VALUES (@key, @value);`,
+    `INSERT INTO platform_settings (setting_key, setting_value) VALUES (@key, @value)
+     ON DUPLICATE KEY UPDATE setting_value = @value, updated_at = UTC_TIMESTAMP(3)`,
     { key, value },
   );
 }
@@ -40,16 +38,19 @@ export async function setSetting(key: SettingKey, value: string) {
 /* ---------------- fixed-window rate limiting (works across instances) ---------------- */
 
 export async function rateLimit(bucket: string, limit: number, windowSeconds: number) {
-  const row = await queryOne<{ hits: number }>(
-    `MERGE dbo.rate_limits WITH (HOLDLOCK) AS t
-     USING (SELECT @bucket AS bucket) AS s ON t.bucket = s.bucket
-     WHEN MATCHED THEN UPDATE SET
-       hits = CASE WHEN DATEDIFF(SECOND, t.window_start, GETUTCDATE()) >= @win THEN 1 ELSE t.hits + 1 END,
-       window_start = CASE WHEN DATEDIFF(SECOND, t.window_start, GETUTCDATE()) >= @win THEN GETUTCDATE() ELSE t.window_start END
-     WHEN NOT MATCHED THEN INSERT (bucket, window_start, hits) VALUES (@bucket, GETUTCDATE(), 1)
-     OUTPUT INSERTED.hits;`,
-    { bucket: bucket.slice(0, 200), win: windowSeconds },
-  );
+  const params = { bucket: bucket.slice(0, 200), win: windowSeconds };
+  // The upsert locks the bucket row until commit, so the read after it sees this request's own hit.
+  // `hits` is assigned before `window_start`, so both CASEs compare against the old window start.
+  const row = await withTx(async (tx) => {
+    await query(
+      `INSERT INTO rate_limits (bucket, window_start, hits) VALUES (@bucket, UTC_TIMESTAMP(3), 1)
+       ON DUPLICATE KEY UPDATE
+         hits = CASE WHEN TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP(3)) >= @win THEN 1 ELSE hits + 1 END,
+         window_start = CASE WHEN TIMESTAMPDIFF(SECOND, window_start, UTC_TIMESTAMP(3)) >= @win THEN UTC_TIMESTAMP(3) ELSE window_start END`,
+      params, tx,
+    );
+    return queryOne<{ hits: number }>(`SELECT hits FROM rate_limits WHERE bucket = @bucket`, params, tx);
+  });
   if ((row?.hits ?? 0) > limit) throw new AppError("Too many requests. Slow down and try again shortly.", 429);
 }
 
@@ -89,7 +90,7 @@ export const DAILY_GAME_COIN_CAP = Number(process.env.DAILY_GAME_COIN_CAP || 600
  * Row-locks the wallet. Returns the new balance. Throws on insufficient funds.
  */
 export async function moveCoins(
-  tx: sql.Transaction,
+  tx: Tx,
   p: { playerId: string; delta: number; type: string; referenceId?: string | null; idempotencyKey?: string | null },
 ): Promise<number> {
   const params: Params = {
@@ -100,40 +101,42 @@ export async function moveCoins(
     idem: p.idempotencyKey ?? null,
     earned: p.delta > 0 ? p.delta : 0,
   };
-  const row = await queryOne<{ coin_balance: number }>(
-    `UPDATE dbo.wallets WITH (UPDLOCK, ROWLOCK)
+  // The UPDATE takes the wallet's row lock; the balance read after it is this transaction's own write.
+  const moved = await execute(
+    `UPDATE wallets
         SET coin_balance = coin_balance + @delta,
             lifetime_earned = lifetime_earned + @earned,
-            last_updated = GETUTCDATE()
-     OUTPUT INSERTED.coin_balance
-      WHERE player_id = @playerId AND coin_balance + @delta >= 0;`,
+            last_updated = UTC_TIMESTAMP(3)
+      WHERE player_id = @playerId AND coin_balance + @delta >= 0`,
     params,
     tx,
   );
+  const row = moved.affectedRows === 0 ? null
+    : await queryOne<{ coin_balance: number }>(`SELECT coin_balance FROM wallets WHERE player_id = @playerId`, params, tx);
   if (!row) throw new AppError(p.delta < 0 ? "Insufficient coin balance." : "Wallet not found.", 400);
   await query(
-    `INSERT INTO dbo.economy_transactions (player_id, transaction_type, amount_delta, balance_after, reference_id, idempotency_key)
-     VALUES (@playerId, @type, @delta, @balance, @ref, @idem);`,
+    `INSERT INTO economy_transactions (player_id, transaction_type, amount_delta, balance_after, reference_id, idempotency_key)
+     VALUES (@playerId, @type, @delta, @balance, @ref, @idem)`,
     { ...params, balance: row.coin_balance },
     tx,
   );
   return row.coin_balance;
 }
 
-export async function coinsEarnedToday(tx: sql.Transaction, playerId: string) {
+export async function coinsEarnedToday(tx: Tx, playerId: string) {
   const row = await queryOne<{ total: number | null }>(
-    `SELECT SUM(amount_delta) AS total FROM dbo.economy_transactions
+    `SELECT SUM(amount_delta) AS total FROM economy_transactions
       WHERE player_id = @playerId AND transaction_type IN ('GAME_REWARD','AD_BONUS')
-        AND created_at >= CAST(CAST(GETUTCDATE() AS DATE) AS DATETIME2)`,
+        AND created_at >= UTC_DATE()`,
     { playerId },
     tx,
   );
-  return row?.total ?? 0;
+  return Number(row?.total ?? 0);
 }
 
 export async function audit(actorId: string, action: string, detail: unknown) {
   await query(
-    "INSERT INTO dbo.admin_audit_log (actor_id, action, detail_json) VALUES (@a, @b, @c)",
+    "INSERT INTO admin_audit_log (actor_id, action, detail_json) VALUES (@a, @b, @c)",
     { a: actorId, b: action, c: JSON.stringify(detail ?? null) },
   );
 }

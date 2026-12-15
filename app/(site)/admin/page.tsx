@@ -13,20 +13,20 @@ function lastDays(n: number) {
 export default async function AdminDashboard() {
   const days = lastDays(14);
   const [runs, coins, totals, settings, audit] = await Promise.all([
-    query<{ day: string; n: number }>(`SELECT CONVERT(char(10), started_at, 23) AS day, COUNT(*) AS n FROM dbo.game_runs WHERE status = 'SCORED' AND started_at >= DATEADD(DAY, -14, GETUTCDATE()) GROUP BY CONVERT(char(10), started_at, 23)`),
-    query<{ day: string; n: number }>(`SELECT CONVERT(char(10), created_at, 23) AS day, SUM(amount_delta) AS n FROM dbo.economy_transactions WHERE amount_delta > 0 AND created_at >= DATEADD(DAY, -14, GETUTCDATE()) GROUP BY CONVERT(char(10), created_at, 23)`),
+    query<{ day: string; n: number }>(`SELECT DATE_FORMAT(started_at, '%Y-%m-%d') AS day, COUNT(*) AS n FROM game_runs WHERE status = 'SCORED' AND started_at >= (UTC_TIMESTAMP(3) - INTERVAL 14 DAY) GROUP BY DATE_FORMAT(started_at, '%Y-%m-%d')`),
+    query<{ day: string; n: number }>(`SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, SUM(amount_delta) AS n FROM economy_transactions WHERE amount_delta > 0 AND created_at >= (UTC_TIMESTAMP(3) - INTERVAL 14 DAY) GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d')`),
     queryOne<{ players: number; guests: number; live: number; scheduled: number; drafts: number; circulating: number; rejected: number; serials: number; inquiries: number }>(
-      `SELECT (SELECT COUNT(*) FROM dbo.user_profiles WHERE is_guest = 0) AS players,
-              (SELECT COUNT(*) FROM dbo.user_profiles WHERE is_guest = 1) AS guests,
-              (SELECT COUNT(*) FROM dbo.posts WHERE status = 'PUBLISHED') AS live,
-              (SELECT COUNT(*) FROM dbo.posts WHERE status = 'SCHEDULED') AS scheduled,
-              (SELECT COUNT(*) FROM dbo.posts WHERE status = 'DRAFT') AS drafts,
-              (SELECT ISNULL(SUM(coin_balance), 0) FROM dbo.wallets) AS circulating,
-              (SELECT COUNT(*) FROM dbo.game_runs WHERE status = 'REJECTED' AND started_at >= DATEADD(DAY, -7, GETUTCDATE())) AS rejected,
-              (SELECT COUNT(*) FROM dbo.reward_serials_pool WHERE is_redeemed = 0) AS serials,
-              (SELECT COUNT(*) FROM dbo.contact_inquiries WHERE created_at >= DATEADD(DAY, -7, GETUTCDATE())) AS inquiries`),
+      `SELECT (SELECT COUNT(*) FROM user_profiles WHERE is_guest = 0) AS players,
+              (SELECT COUNT(*) FROM user_profiles WHERE is_guest = 1) AS guests,
+              (SELECT COUNT(*) FROM posts WHERE status = 'PUBLISHED') AS live,
+              (SELECT COUNT(*) FROM posts WHERE status = 'SCHEDULED') AS scheduled,
+              (SELECT COUNT(*) FROM posts WHERE status = 'DRAFT') AS drafts,
+              (SELECT COALESCE(SUM(coin_balance), 0) FROM wallets) AS circulating,
+              (SELECT COUNT(*) FROM game_runs WHERE status = 'REJECTED' AND started_at >= (UTC_TIMESTAMP(3) - INTERVAL 7 DAY)) AS rejected,
+              (SELECT COUNT(*) FROM reward_serials_pool WHERE is_redeemed = 0) AS serials,
+              (SELECT COUNT(*) FROM contact_inquiries WHERE created_at >= (UTC_TIMESTAMP(3) - INTERVAL 7 DAY)) AS inquiries`),
     getSettings(),
-    query<{ action: string; created_at: Date; username: string | null }>(`SELECT TOP 8 a.action, a.created_at, p.username FROM dbo.admin_audit_log a LEFT JOIN dbo.user_profiles p ON p.id = a.actor_id ORDER BY a.created_at DESC`),
+    query<{ action: string; created_at: Date; username: string | null }>(`SELECT a.action, a.created_at, p.username FROM admin_audit_log a LEFT JOIN user_profiles p ON p.id = a.actor_id ORDER BY a.created_at DESC LIMIT 8`),
   ]);
   const map = (rows: { day: string; n: number }[]) => days.map((d) => ({ day: d, value: Number(rows.find((r) => r.day === d)?.n ?? 0) }));
   const t = totals!;

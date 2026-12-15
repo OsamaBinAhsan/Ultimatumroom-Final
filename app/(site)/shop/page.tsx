@@ -13,8 +13,8 @@ export default async function ShopPage() {
   const user = await getCurrentUser();
   const rows = await query<{ id: string; name: string; category: string; slot_type: string | null; game_id: string | null; price_coins: number; stock_remaining: number; metadata_json: string; available: number | null }>(
     `SELECT s.id, s.name, s.category, s.slot_type, s.game_id, s.price_coins, s.stock_remaining, s.metadata_json,
-            CASE WHEN s.category = 'SPONSORED_PERK' THEN (SELECT COUNT(*) FROM dbo.reward_serials_pool r WHERE r.item_id = s.id AND r.is_redeemed = 0) END AS available
-       FROM dbo.shop_items s WHERE s.is_active = 1 ORDER BY CASE s.category WHEN 'GAME_LOADOUT' THEN 0 WHEN 'PROFILE_COSMETIC' THEN 1 WHEN 'DIGITAL_DOWNLOAD' THEN 2 ELSE 3 END, s.slot_type, s.price_coins`,
+            CASE WHEN s.category = 'SPONSORED_PERK' THEN (SELECT COUNT(*) FROM reward_serials_pool r WHERE r.item_id = s.id AND r.is_redeemed = 0) END AS available
+       FROM shop_items s WHERE s.is_active = 1 ORDER BY CASE s.category WHEN 'GAME_LOADOUT' THEN 0 WHEN 'PROFILE_COSMETIC' THEN 1 WHEN 'DIGITAL_DOWNLOAD' THEN 2 ELSE 3 END, s.slot_type, s.price_coins`,
   );
   const items: ShopItem[] = rows.map((r) => {
     let m: Record<string, unknown> = {};
@@ -29,7 +29,7 @@ export default async function ShopPage() {
   let owned: string[] = [];
   const equipped: Record<string, string> = {};
   if (user) {
-    const inv = await query<{ item_id: string; slot_type: string | null; is_equipped: boolean }>(`SELECT item_id, slot_type, is_equipped FROM dbo.player_inventory WHERE player_id = @u`, { u: user.id });
+    const inv = await query<{ item_id: string; slot_type: string | null; is_equipped: boolean }>(`SELECT item_id, slot_type, is_equipped FROM player_inventory WHERE player_id = @u`, { u: user.id });
     owned = inv.map((i) => i.item_id);
     for (const i of inv) if (i.is_equipped && i.slot_type) equipped[i.slot_type] = i.item_id;
   }

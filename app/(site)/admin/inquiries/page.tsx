@@ -5,7 +5,7 @@ import { fmtUtc } from "@/lib/site";
 export default async function AdminInquiries() {
   await requireSuperAdminPage();
   const rows = await query<{ id: number; name: string; email: string; company: string | null; topic: string; message: string; created_at: Date }>(
-    `SELECT TOP 200 id, name, email, company, topic, message, created_at FROM dbo.contact_inquiries ORDER BY created_at DESC`,
+    `SELECT id, name, email, company, topic, message, created_at FROM contact_inquiries ORDER BY created_at DESC LIMIT 200`,
   );
   return (
     <div className="admin-page">

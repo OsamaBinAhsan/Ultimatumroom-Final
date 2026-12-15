@@ -5,11 +5,12 @@
  *   npm run db:setup              # schema + games + shop catalogue
  *   npm run db:setup -- --samples # also sample posts (replace before launch)
  *
- * Reads the same MSSQL_* / DATABASE_URL variables as the app (.env.local).
+ * Reads the same DATABASE_URL / MYSQL_* variables as the app (.env.local).
  */
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import sql from "mssql";
+import mysql from "mysql2/promise";
+import { splitStatements } from "../lib/sql-split";
 
 function loadEnv() {
   for (const f of [".env.local", ".env"]) {
@@ -24,25 +25,24 @@ function loadEnv() {
 
 async function main() {
   loadEnv();
-  const dbName = process.env.MSSQL_DATABASE || "UltimatumRoom";
   if (!process.env.DATABASE_URL) {
-    // Create the database on a local/self-hosted server if it doesn't exist (Azure SQL: create it in the portal).
-    const master = await new sql.ConnectionPool({
-      server: process.env.MSSQL_HOST || "localhost", port: Number(process.env.MSSQL_PORT || 1433),
-      user: process.env.MSSQL_USER || "sa", password: process.env.MSSQL_PASSWORD || "", database: "master",
-      options: { encrypt: process.env.MSSQL_ENCRYPT !== "false", trustServerCertificate: process.env.MSSQL_TRUST_SERVER_CERTIFICATE === "true" },
-    }).connect();
-    if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error("MSSQL_DATABASE may only contain letters, numbers and _");
-    await master.request().query(`IF DB_ID('${dbName}') IS NULL CREATE DATABASE [${dbName}]`);
-    await master.close();
+    // Create the database on a local/self-hosted server if it doesn't exist (hosted MySQL: it already has one).
+    const dbName = process.env.MYSQL_DATABASE || "ultimatumroom";
+    if (!/^[A-Za-z0-9_]+$/.test(dbName)) throw new Error("MYSQL_DATABASE may only contain letters, numbers and _");
+    const server = await mysql.createConnection({
+      host: process.env.MYSQL_HOST || "localhost", port: Number(process.env.MYSQL_PORT || 3306),
+      user: process.env.MYSQL_USER || "root", password: process.env.MYSQL_PASSWORD || "",
+      ...(process.env.MYSQL_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : {}),
+    });
+    await server.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci`);
+    await server.end();
   }
 
-  const { getSqlPool } = await import("../lib/db");
-  const pool = await getSqlPool();
-  const schema = readFileSync(path.join(process.cwd(), "db", "schema.sql"), "utf8");
-  const batches = schema.split(/^\s*GO\s*$/m).map((b) => b.trim()).filter(Boolean);
-  for (const b of batches) await pool.request().query(b);
-  console.log(`✓ schema applied (${batches.length} batches)`);
+  const { getPool } = await import("../lib/db");
+  const pool = getPool();
+  const statements = splitStatements(readFileSync(path.join(process.cwd(), "db", "schema.sql"), "utf8"));
+  for (const s of statements) await pool.query(s);
+  console.log(`✓ schema applied (${statements.length} statements)`);
 
   const { seedCore, seedSamples } = await import("../db/seed");
   await seedCore();
@@ -51,7 +51,7 @@ async function main() {
     await seedSamples();
     console.log("✓ sample editorial posts seeded");
   }
-  await pool.close();
+  await pool.end();
 }
 
 main().catch((err) => {

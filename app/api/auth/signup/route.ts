@@ -22,25 +22,22 @@ export const POST = route(async (req) => {
       if (current?.isGuest) {
         // Upgrade the guest in place so coins and scores earned before sign-up are kept.
         await query(
-          `UPDATE dbo.user_profiles SET username = @username, email = @email, role = @role, is_guest = 0, updated_at = GETUTCDATE() WHERE id = @id AND is_guest = 1`,
+          `UPDATE user_profiles SET username = @username, email = @email, role = @role, is_guest = 0, updated_at = UTC_TIMESTAMP(3) WHERE id = @id AND is_guest = 1`,
           { id: current.id, username, email, role },
           tx,
         );
-        await query(`INSERT INTO dbo.user_credentials (user_id, password_hash) VALUES (@id, @hash)`, { id: current.id, hash }, tx);
+        await query(`INSERT INTO user_credentials (user_id, password_hash) VALUES (@id, @hash)`, { id: current.id, hash }, tx);
         return current.id;
       }
       const newId = randomUUID();
-      await query(
-        `INSERT INTO dbo.user_profiles (id, username, email, role) VALUES (@id, @username, @email, @role);
-         INSERT INTO dbo.wallets (player_id) VALUES (@id);
-         INSERT INTO dbo.user_credentials (user_id, password_hash) VALUES (@id, @hash);`,
-        { id: newId, username, email, role, hash },
-        tx,
-      );
+      const params = { id: newId, username, email, role, hash };
+      await query(`INSERT INTO user_profiles (id, username, email, role) VALUES (@id, @username, @email, @role)`, params, tx);
+      await query(`INSERT INTO wallets (player_id) VALUES (@id)`, params, tx);
+      await query(`INSERT INTO user_credentials (user_id, password_hash) VALUES (@id, @hash)`, params, tx);
       return newId;
     });
     await setSessionCookie(id, 1);
-    const p = await queryOne<{ username: string }>(`SELECT username FROM dbo.user_profiles WHERE id = @id`, { id });
+    const p = await queryOne<{ username: string }>(`SELECT username FROM user_profiles WHERE id = @id`, { id });
     return { ok: true, username: p?.username };
   } catch (err) {
     if (isUniqueViolation(err)) throw new AppError("That username or email is already taken.", 409);
