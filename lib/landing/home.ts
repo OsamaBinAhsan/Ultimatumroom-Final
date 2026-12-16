@@ -92,7 +92,7 @@ export const HOME_HTML = String.raw`<!doctype html>
     <a class="nav__logo" href="#top"><span class="mark" data-mark="ring" aria-hidden="true"></span>UltimatumRoom</a>
     <nav class="nav__links" aria-label="Main">
       <div class="nav__item">
-        <a class="nav__link" href="#solo">Games <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <a class="nav__link" href="/arcade">Arcade <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <div class="nav__menu">
           <div class="wrap grid">
             <a class="menu-card span-4" href="/arcade/neon-asteroid-blitz"><div class="panel"><img class="frame__img" src="/assets/img/asteroids-640.jpg" alt="" width="640" height="360" loading="lazy"></div><span class="t-card">Neon Asteroid Blitz</span><span class="t-small muted">A vector shooter with real momentum</span></a>
@@ -101,12 +101,16 @@ export const HOME_HTML = String.raw`<!doctype html>
           </div>
         </div>
       </div>
-      <div class="nav__item"><a class="nav__link" href="#rooms">Rooms</a></div>
-      <div class="nav__item"><a class="nav__link" href="#weekly">Prizes</a></div>
+      <div class="nav__item"><a class="nav__link" href="/leaderboards">Leaderboards</a></div>
       <div class="nav__item"><a class="nav__link" href="/shop">Shop</a></div>
-      <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
+      <div class="nav__item"><a class="nav__link" href="/reviews">Reviews</a></div>
+      <div class="nav__item"><a class="nav__link" href="/fashion">Style Lab</a></div>
+      <div class="nav__item"><a class="nav__link" href="/recipes">Recipes</a></div>
+      <div class="nav__item"><a class="nav__link" href="/news">News</a></div>
+      <div class="nav__item"><a class="nav__link" href="/blogs">Blogs</a></div>
     </nav>
     <div class="nav__actions">
+      <a class="nav__link" href="/account">Sign in</a>
       <a class="btn btn--primary" href="/arcade">Play a game</a>
     </div>
     <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
