@@ -24,9 +24,9 @@ export default function InkStamp({ word = "TESTED" }: { word?: string }) {
         ctx.translate(s.x, s.y);
         ctx.rotate(s.r);
         ctx.globalAlpha = 0.85;
-        ctx.strokeStyle = "#2bd980"; ctx.lineWidth = 4;
+        ctx.strokeStyle = "#f2b33d"; ctx.lineWidth = 4;
         ctx.strokeRect(-110, -40, 220, 80);
-        ctx.fillStyle = "#2bd980"; ctx.font = "700 34px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = "#f2b33d"; ctx.font = "700 34px ui-monospace, monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(word, 0, 2);
         // procedural ink dispersion: speckles bleeding outward as the stamp "settles"
         let seed = s.seed;
@@ -41,6 +41,10 @@ export default function InkStamp({ word = "TESTED" }: { word?: string }) {
       raf = requestAnimationFrame(draw);
     };
     resize();
+    if (!stamps.current.length) {
+      const r = c.getBoundingClientRect();
+      stamps.current = [{ x: r.width * 0.5, y: r.height * 0.5, r: -0.12, age: 0, seed: 7919 }];
+    }
     window.addEventListener("resize", resize);
     raf = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };

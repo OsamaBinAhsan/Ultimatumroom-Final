@@ -59,13 +59,13 @@ export default function SpecComparator({ product, baseline, specs }: { product: 
           onKeyDown={(e) => { if (e.key === "ArrowLeft") setSplit((s) => Math.max(0, s - 5)); if (e.key === "ArrowRight") setSplit((s) => Math.min(100, s + 5)); }}
         ><span>⟷</span></div>
       </div>
-      <table className="table" style={{ marginTop: 12 }}>
+      <div className="table-scroll"><table className="table" style={{ marginTop: 12 }}>
         <thead><tr><th>Metric</th><th>{product}</th><th>{baseline}</th><th>Edge</th></tr></thead>
         <tbody>{specs.map((s) => { const w = winner(s); return (
           <tr key={s.label}><td>{s.label}</td><td>{s.ours} {s.unit}</td><td>{s.theirs} {s.unit}</td>
             <td style={{ color: w === 1 ? "var(--good)" : w === -1 ? "var(--bad)" : "var(--ink-dim)" }}>{w === 1 ? "Reviewed" : w === -1 ? "Baseline" : "Tie"}</td></tr>); })}
         </tbody>
-      </table>
+      </table></div>
     </section>
   );
 }

@@ -26,7 +26,7 @@ export default async function BlogPost({ params }: PageProps<"/blogs/[slug]">) {
   const [sibs, counts] = await Promise.all([siblings(post), reactionCounts(post.id)]);
   const url = `${siteUrl()}/blogs/${post.slug}`;
   return (
-    <ThemeScope theme="news">
+    <ThemeScope theme="blogs">
       <ReadingProgress target="#essay" />
       <StructuredData type="Article" data={{ title: post.title, description: post.excerpt, publishedAt: post.publishedAt, updatedAt: post.updatedAt, authorName: post.authorName, url }} />
       <article id="essay" className="wrap">

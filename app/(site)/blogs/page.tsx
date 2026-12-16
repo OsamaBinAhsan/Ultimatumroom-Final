@@ -14,7 +14,7 @@ export default async function BlogsHub() {
   const lead = posts[0];
   const authors = [...new Set(posts.map((p) => p.authorName))];
   return (
-    <ThemeScope theme="news">
+    <ThemeScope theme="blogs">
       <section className="wrap" style={{ padding: "56px var(--gutter) 24px" }}>
         <p className="kicker">Culture Hub</p>
         <h1 className="serif" style={{ fontSize: "clamp(48px, 8vw, 112px)", lineHeight: 0.9, margin: "14px 0" }}>Essays, slowly.</h1>

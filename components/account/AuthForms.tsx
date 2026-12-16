@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import PasswordBuddy from "./PasswordBuddy";
 import { useRouter } from "next/navigation";
 
 export default function AuthForms({ initialMode, isGuest }: { initialMode: "login" | "signup"; isGuest: boolean }) {
@@ -42,7 +43,7 @@ export default function AuthForms({ initialMode, isGuest }: { initialMode: "logi
           <div className="field"><label className="label" htmlFor="l">Email or username</label><input id="l" className="input" value={f.login} onChange={set("login")} required autoComplete="username" /></div>
         )}
         <div className="field"><label className="label" htmlFor="p">Password</label><input id="p" className="input" type="password" value={f.password} onChange={set("password")} required minLength={mode === "signup" ? 10 : 1} autoComplete={mode === "signup" ? "new-password" : "current-password"} />
-          {mode === "signup" && <span className="hud" style={{ textTransform: "none", letterSpacing: 0 }}>At least 10 characters.</span>}</div>
+          {mode === "signup" && <><span className="hud" style={{ textTransform: "none", letterSpacing: 0 }}>At least 10 characters.</span><PasswordBuddy password={f.password} /></>}</div>
         {err && <p className="form-error">{err}</p>}
         <button className="btn btn-solid" style={{ marginTop: 18, width: "100%", justifyContent: "center" }} disabled={busy}>{busy ? "Working…" : mode === "signup" ? "Create account" : "Sign in"}</button>
         {mode === "signup" && <p className="hud" style={{ textTransform: "none", letterSpacing: 0, marginTop: 12 }}>By joining you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy policy</a>.</p>}
