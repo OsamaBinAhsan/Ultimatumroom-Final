@@ -53,9 +53,15 @@ function config(): mysql.PoolOptions {
   };
 }
 
-/** MYSQL_SSL=true for hosted MySQL (Aiven, TiDB Cloud); MYSQL_SSL_CA may hold the CA certificate (PEM). */
+/**
+ * MYSQL_SSL=true for hosted MySQL (Aiven, TiDB Cloud); MYSQL_SSL_CA may hold the CA certificate (PEM).
+ * TiDB Cloud refuses plain connections, so its hosts always get TLS even if MYSQL_SSL is missing.
+ */
 function sslOption(): mysql.SslOptions | undefined {
-  if (process.env.MYSQL_SSL !== "true") return undefined;
+  const flag = process.env.MYSQL_SSL?.trim().toLowerCase();
+  const host = process.env.DATABASE_URL?.match(/@([^:/?]+)/)?.[1] ?? process.env.MYSQL_HOST ?? "";
+  const wantsSsl = flag === "true" || (flag !== "false" && /\.tidbcloud\.com$/i.test(host));
+  if (!wantsSsl) return undefined;
   const ca = process.env.MYSQL_SSL_CA?.replace(/\\n/g, "\n");
   return { rejectUnauthorized: true, minVersion: "TLSv1.2", ...(ca ? { ca } : {}) };
 }
