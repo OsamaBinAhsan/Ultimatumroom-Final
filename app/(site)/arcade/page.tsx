@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import ThemeScope from "@/components/layout/ThemeScope";
-import RelicCard from "@/components/fx/RelicCard";
-import GamePoster from "@/components/arcade/GamePoster";
+import GameCard from "@/components/arcade/GameCard";
 import RoomCodeEntry from "@/components/arcade/RoomCodeEntry";
 import Countdown from "@/components/arcade/Countdown";
-import { GAMES, type GameMeta } from "@/lib/games/registry";
+import { GAMES } from "@/lib/games/registry";
 import { weekEndsAt } from "@/lib/platform";
 import { getCurrentUser } from "@/lib/auth";
 
@@ -15,22 +13,6 @@ export const metadata: Metadata = {
   description: "Seven instant browser games. Four multiplayer rooms you join with a 4-character code, three solo score ladders, and a weekly Top-10 coin payout.",
   alternates: { canonical: "/arcade" },
 };
-
-function GameCard({ g }: { g: GameMeta }) {
-  return (
-    <RelicCard accent={g.accent}>
-      <Link href={`/arcade/${g.slug}`} className="card-link game-card">
-        <GamePoster slug={g.slug} accent={g.accent} />
-        <div className="card-pad" style={{ display: "grid", gap: 8 }}>
-          <div className="row between"><span className="badge" style={{ color: g.accent }}>{g.tier === "MULTIPLAYER" ? `${g.minPlayers === g.maxPlayers ? g.maxPlayers : `${g.minPlayers}–${g.maxPlayers}`} players` : "Solo ladder"}</span><span className="hud dim">{g.genre[0]}</span></div>
-          <h3 style={{ margin: 0, fontSize: 22, letterSpacing: "-0.02em" }}>{g.title}</h3>
-          <p className="dim" style={{ margin: 0, fontSize: 14 }}>{g.description}</p>
-          <span className="hud accent">Play now →</span>
-        </div>
-      </Link>
-    </RelicCard>
-  );
-}
 
 export default async function ArcadePage() {
   const user = await getCurrentUser();
