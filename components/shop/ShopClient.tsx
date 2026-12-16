@@ -63,7 +63,7 @@ export default function ShopClient({ items, owned: ownedInit, equipped: eqInit, 
       <section className="asym" style={{ borderLeft: 0, borderRight: 0 }}>
         <div style={{ minHeight: 420, position: "relative" }}>
           <Pedestal item={inspect ? { slot: inspect.slot, name: inspect.name, primary: inspect.primary, accent: inspect.accent } : null} />
-          <div style={{ position: "absolute", left: 20, top: 18, pointerEvents: "none" }}>
+          <div style={{ position: "absolute", left: "var(--gutter)", top: 18, pointerEvents: "none" }}>
             <span className="kicker">360° inspect · drag to rotate</span>
             <div className="display" style={{ fontSize: 32, marginTop: 6 }}>{inspect?.name ?? "Pick an item"}</div>
             {inspect && <div className="dim" style={{ maxWidth: 360, fontSize: 14 }}>{inspect.description}</div>}
